@@ -2586,10 +2586,14 @@ function selectSavedImage(offset: -1 | 1): void {
 
 async function showSavedItems(refresh = true): Promise<void> {
   const runId = ++itemsLoadRunId;
+  const preserveList = !refresh && currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true';
+  const previousScrollTop = preserveList ? itemsList.scrollTop : 0;
   setItemsSegment(true);
   renderState('items', 'Your items', '');
-  itemsList.replaceChildren();
-  itemsCount.textContent = '…';
+  if (!preserveList) {
+    itemsList.replaceChildren();
+    itemsCount.textContent = '…';
+  }
   try {
     const items = await watchlistRequest<SavedItem[]>('LIST');
     if (runId !== itemsLoadRunId || currentState !== 'items') return;
@@ -2604,6 +2608,7 @@ async function showSavedItems(refresh = true): Promise<void> {
       const alertDifference = Number(right.monitoringStatus === 'price_dropped') - Number(left.monitoringStatus === 'price_dropped');
       return alertDifference || right.savedAt.localeCompare(left.savedAt);
     });
+    const rows = document.createDocumentFragment();
     for (const item of orderedItems) {
       const row = document.createElement('article');
       row.className = 'saved-row';
@@ -2626,8 +2631,10 @@ async function showSavedItems(refresh = true): Promise<void> {
       });
       footer.append(open, remove);
       row.append(footer);
-      itemsList.append(row);
+      rows.append(row);
     }
+    itemsList.replaceChildren(rows);
+    if (preserveList) itemsList.scrollTop = previousScrollTop;
     if (refresh && monitoringEnabled) {
       void watchlistRequest('MONITOR', { onlyStale: true }).then(() => {
         if (runId === itemsLoadRunId && currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true') void showSavedItems(false);
@@ -2635,6 +2642,6 @@ async function showSavedItems(refresh = true): Promise<void> {
     }
   } catch {
     if (runId !== itemsLoadRunId || currentState !== 'items') return;
-    renderItemsMessage('Saved items unavailable', 'Select Saved to try again. Your protected purchases are separate.');
+    if (!preserveList) renderItemsMessage('Saved items unavailable', 'Select Saved to try again. Your protected purchases are separate.');
   }
 }

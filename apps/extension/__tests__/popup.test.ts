@@ -275,6 +275,36 @@ describe("extension popup", () => {
     expect(harness.tabsCreate).not.toHaveBeenCalled();
   });
 
+  it('keeps the saved list at the same scroll position after background monitoring', async () => {
+    let finishMonitoring!: () => void;
+    const monitoringGate = new Promise<void>((resolve) => { finishMonitoring = resolve; });
+    await setupPopup({
+      savedItems: Array.from({ length: 8 }, (_, index) => ({
+        id: `item-${index}`,
+        name: `Saved item ${index}`,
+        retailer: 'Shop',
+        retailerId: 'shop',
+        canonicalUrl: `https://shop.example.com/products/${index}`,
+        savedAt: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
+        status: 'saved' as const,
+      })),
+      refreshSavedItems: async () => { await monitoringGate; },
+    });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+
+    const list = element('itemsList');
+    expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
+    list.scrollTop = 173;
+    finishMonitoring();
+    await flushPopup();
+
+    expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
+    expect(list.scrollTop).toBe(173);
+    expect(text('itemsCount')).toBe('8 items');
+  });
+
   it('discards a product captured from a different page', async () => {
     const harness = await setupPopup({
       savedProduct:{name:'Lamp',retailer:'Shop',retailerId:'shop',canonicalUrl:'https://shop.example.com/products/lamp'},
