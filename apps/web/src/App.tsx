@@ -14,6 +14,7 @@ import { initializeScrollReveal } from "./scroll-reveal";
 import {
   ArrowDown,
   ArrowRight,
+  Award,
   Bookmark,
   CalendarClock,
   ChevronRight,
@@ -175,6 +176,20 @@ function HeroSectionB() {
         <a className="primary-button hero-cta" href={getTrackedStoreUrl()} target="_blank" rel="noopener noreferrer" onClick={recordInstallClick}>
           <ChromeMark />
           Add to Chrome - It's free
+        </a>
+        <a
+          className="landing-b-award"
+          href="https://applauncher.dev/best/week/2026-W47/#app-tracer"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Tracer, Best of the week on AppLauncher, 16–22 November 2026. Read the feature (opens in a new tab)."
+        >
+          <span className="landing-b-award-seal" aria-hidden="true"><Award size={27} strokeWidth={1.4} /></span>
+          <span className="landing-b-award-copy">
+            <span className="landing-b-award-title">Best of the week</span>
+            <span className="landing-b-award-source">AppLauncher <span aria-hidden="true">·</span> 16–22 Nov 2026</span>
+          </span>
+          <ArrowRight className="landing-b-award-arrow" size={14} aria-hidden="true" />
         </a>
       </div>
       <div className="hero-stage landing-b-hero-stage" aria-label="Tracer purchase monitoring preview">
