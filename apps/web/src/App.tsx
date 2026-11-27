@@ -519,6 +519,7 @@ function Footer({ landingB = false }: { landingB?: boolean }) {
             <div className="footer-guide-submenu">
               <a href="/guides/save-products-from-different-shops.html">Save across shops</a>
               <a href="/guides/google-universal-cart-uk.html">Universal Cart in the UK</a>
+              <a href="/guides/carted-alternative-chrome.html">Carted alternative</a>
             </div>
           </details>
           <a href="/contact">Contact</a>
