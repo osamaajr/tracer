@@ -14,7 +14,6 @@ import { initializeScrollReveal } from "./scroll-reveal";
 import {
   ArrowDown,
   ArrowRight,
-  Award,
   Bookmark,
   CalendarClock,
   ChevronRight,
@@ -160,6 +159,7 @@ function LandingPageB() {
       </div>
       <LandingBValueStatement />
       <LandingBFeatures />
+      <LandingBAward />
       <Footer landingB />
     </main>
   );
@@ -177,25 +177,44 @@ function HeroSectionB() {
           <ChromeMark />
           Add to Chrome - It's free
         </a>
-        <a
-          className="landing-b-award"
-          href="https://applauncher.dev/best/week/2026-W47/#app-tracer"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Tracer, Best of the week on AppLauncher, 16–22 November 2026. Read the feature (opens in a new tab)."
-        >
-          <span className="landing-b-award-seal" aria-hidden="true"><Award size={27} strokeWidth={1.4} /></span>
-          <span className="landing-b-award-copy">
-            <span className="landing-b-award-title">Best of the week</span>
-            <span className="landing-b-award-source">AppLauncher <span aria-hidden="true">·</span> 16–22 Nov 2026</span>
-          </span>
-          <ArrowRight className="landing-b-award-arrow" size={14} aria-hidden="true" />
-        </a>
       </div>
       <div className="hero-stage landing-b-hero-stage" aria-label="Tracer purchase monitoring preview">
         <HeroMonitoringVisual />
       </div>
     </section>
+  );
+}
+
+function LandingBAward() {
+  return (
+    <section className="landing-b-recognition" aria-label="Recognition">
+      <a
+        className="landing-b-award"
+        href="https://applauncher.dev/best/week/2026-W47/#app-tracer"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Tracer, Best of the week on AppLauncher, 16–22 November 2026. Read the feature (opens in a new tab)."
+      >
+        <AwardLaurel />
+        <span className="landing-b-award-copy">
+          <span className="landing-b-award-source">Featured by AppLauncher</span>
+          <span className="landing-b-award-title">Best of the week</span>
+          <span className="landing-b-award-date">16–22 November 2026 <ArrowRight size={12} aria-hidden="true" /></span>
+        </span>
+        <AwardLaurel mirrored />
+      </a>
+    </section>
+  );
+}
+
+function AwardLaurel({ mirrored = false }: { mirrored?: boolean }) {
+  return (
+    <svg className="landing-b-award-laurel" width="32" height="76" viewBox="0 0 32 76" fill="none" aria-hidden="true">
+      <g transform={mirrored ? "translate(32 0) scale(-1 1)" : undefined}>
+        <path d="M29 72C6 59 4 29 23 5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        <path d="M22 8C15 8 13 13 15 19C21 17 24 13 22 8ZM12 21C5 22 4 28 7 33C13 30 15 26 12 21ZM7 36C1 40 3 46 8 49C12 44 12 40 7 36ZM10 51C6 57 10 62 16 62C18 56 16 52 10 51ZM19 63C18 70 23 73 29 71C28 65 24 62 19 63ZM17 20C24 20 26 24 24 29C18 28 15 25 17 20ZM11 34C18 32 22 35 21 41C15 42 11 40 11 34ZM13 48C19 44 24 46 25 52C20 55 15 54 13 48ZM21 60C26 55 31 56 32 62C28 66 24 65 21 60Z" fill="currentColor" />
+      </g>
+    </svg>
   );
 }
 
