@@ -33,55 +33,6 @@
   position: relative;
 }
 
-/* A brief, non-interactive opening layer clears to reveal the existing sky. */
-.landing-b-cloud-reveal {
-  height: min(100svh, 920px);
-  inset: 0 0 auto;
-  overflow: hidden;
-  pointer-events: none;
-  position: absolute;
-  z-index: 7;
-}
-
-.landing-b-cloud-reveal span {
-  height: 150%;
-  opacity: 0;
-  position: absolute;
-  top: -24%;
-  width: 86%;
-  will-change: transform, opacity;
-}
-
-.landing-b-cloud-reveal-left {
-  animation: landing-b-cloud-clear-left 1900ms 80ms cubic-bezier(.22, .7, .18, 1) both;
-  background:
-    radial-gradient(ellipse 55% 33% at 63% 37%, rgb(255 254 251 / 99%) 0 42%, transparent 83%),
-    radial-gradient(ellipse 58% 35% at 35% 61%, rgb(250 249 246 / 98%) 0 48%, transparent 87%),
-    radial-gradient(ellipse 52% 31% at 71% 77%, rgb(235 243 250 / 94%) 0 39%, transparent 82%),
-    radial-gradient(ellipse 55% 37% at 26% 22%, rgb(255 250 243 / 98%) 0 49%, transparent 88%);
-  left: -7%;
-}
-
-.landing-b-cloud-reveal-right {
-  animation: landing-b-cloud-clear-right 1900ms 80ms cubic-bezier(.22, .7, .18, 1) both;
-  background:
-    radial-gradient(ellipse 55% 34% at 38% 28%, rgb(255 253 248 / 99%) 0 43%, transparent 83%),
-    radial-gradient(ellipse 57% 34% at 65% 54%, rgb(252 251 248 / 98%) 0 47%, transparent 86%),
-    radial-gradient(ellipse 54% 33% at 28% 76%, rgb(239 245 249 / 95%) 0 40%, transparent 83%),
-    radial-gradient(ellipse 54% 38% at 81% 82%, rgb(255 249 241 / 96%) 0 46%, transparent 87%);
-  right: -7%;
-}
-
-@keyframes landing-b-cloud-clear-left {
-  0%, 16% { opacity: 1; transform: translate3d(0, 0, 0); }
-  100% { opacity: 0; transform: translate3d(-62%, -5%, 0); }
-}
-
-@keyframes landing-b-cloud-clear-right {
-  0%, 16% { opacity: 1; transform: translate3d(0, 0, 0); }
-  100% { opacity: 0; transform: translate3d(62%, -3%, 0); }
-}
-
 .landing-b-cloud-bridge {
   background:
     radial-gradient(ellipse 78% 58% at 10% 86%, #faf8f3 0 34%, transparent 70%),
@@ -1723,7 +1674,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-b-cloud-reveal { display: none; }
   .landing-b-journey-copy,
   .landing-b-journey-preview { animation: none; }
   .landing-shell-b > .site-footer .footer-clouds span { animation: none; }
