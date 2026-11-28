@@ -344,6 +344,33 @@ describe("extension popup", () => {
     expect(list.scrollTop).toBe(173);
   });
 
+  it('starts Saved at the top after leaving it and coming back', async () => {
+    await setupPopup({
+      savedItems: Array.from({ length: 8 }, (_, index) => ({
+        id: `item-${index}`,
+        name: `Saved item ${index}`,
+        retailer: 'Shop',
+        retailerId: 'shop',
+        canonicalUrl: `https://shop.example.com/products/${index}`,
+        savedAt: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
+        status: 'saved' as const,
+      })),
+    });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+
+    const list = element('itemsList');
+    list.scrollTop = 173;
+    element<HTMLButtonElement>('protectedTab').click();
+    await flushPopup();
+    element<HTMLButtonElement>('savedTab').click();
+    await flushPopup();
+
+    expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
+    expect(list.scrollTop).toBe(0);
+  });
+
   it('discards a product captured from a different page', async () => {
     const harness = await setupPopup({
       savedProduct:{name:'Lamp',retailer:'Shop',retailerId:'shop',canonicalUrl:'https://shop.example.com/products/lamp'},

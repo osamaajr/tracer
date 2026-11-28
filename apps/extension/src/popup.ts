@@ -2591,6 +2591,7 @@ async function showSavedItems(refresh = true): Promise<void> {
   renderState('items', 'Your items', '');
   if (!preserveList) {
     itemsList.replaceChildren();
+    itemsList.scrollTop = 0;
     itemsCount.textContent = '…';
   }
   try {
