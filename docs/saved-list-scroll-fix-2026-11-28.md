@@ -13,4 +13,8 @@ The popup now retains the visible list when Saved is already selected and reads 
 - Workspace type checks, lint, build, and monitoring verification passed.
 - Customer release built with `https://api.tracercart.com` and `https://www.tracercart.com`. Version 0.1.14 uses the same manifest permissions as 0.1.13 and its ZIP contains no localhost API endpoint or demo override.
 
-The customer package is `output/submission-review/tracer-0.1.14-submission.zip` (SHA-256 `887d092bca3cafbbb4e02661c035e76a8553b1f8e262d3211f8c3db25e6f8e81`). The ZIP is intentionally ignored by Git; the source, version, test, and this release record are committed. Chrome Web Store publication requires a separate package upload and review.
+The customer package is `output/submission-review/tracer-0.1.14-submission.zip` (SHA-256 `887d092bca3cafbbb4e02661c035e76a8553b1f8e262d3211f8c3db25e6f8e81`). The ZIP is intentionally ignored by Git; the source, version, test, and this release record are committed.
+
+## Chrome Web Store status
+
+On 28 November, the 0.1.13 pending review was canceled with the maker's approval. The 0.1.14 ZIP was uploaded to the existing Tracer item `dhefgfndmihnonnclclmmjmgnhidgokm`; the Package page confirmed **Draft 0.1.14** with the same listed permissions as **Published 0.1.12**. The Store confirmed submission for review, and the Status page shows **Pending review**. Automatic publication after approval was turned off, so the approved update must be published manually before users receive it. The Store warns that a staged approved item expires after 30 days.
