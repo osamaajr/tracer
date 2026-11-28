@@ -34,6 +34,7 @@ const purchaseDraft: PurchaseDraft = {
 
 interface PopupHarnessOptions {
   savedItems?: SavedItem[];
+  listSavedItems?: (repository: WatchlistRepository) => Promise<SavedItem[]>;
   refreshSavedItems?: (repository: WatchlistRepository) => Promise<void>;
   savedProduct?: SavedProduct | null;
   imageCandidates?: string[];
@@ -303,6 +304,44 @@ describe("extension popup", () => {
     expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
     expect(list.scrollTop).toBe(173);
     expect(text('itemsCount')).toBe('8 items');
+  });
+
+  it('keeps the latest scroll position when a saved-list refresh resolves during scrolling', async () => {
+    let finishMonitoring!: () => void;
+    let finishList!: () => void;
+    const monitoringGate = new Promise<void>((resolve) => { finishMonitoring = resolve; });
+    const listGate = new Promise<void>((resolve) => { finishList = resolve; });
+    let delayRefresh = false;
+    await setupPopup({
+      savedItems: Array.from({ length: 8 }, (_, index) => ({
+        id: `item-${index}`,
+        name: `Saved item ${index}`,
+        retailer: 'Shop',
+        retailerId: 'shop',
+        canonicalUrl: `https://shop.example.com/products/${index}`,
+        savedAt: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
+        status: 'saved' as const,
+      })),
+      refreshSavedItems: async () => { await monitoringGate; delayRefresh = true; },
+      listSavedItems: async repository => {
+        if (delayRefresh) await listGate;
+        return repository.list();
+      },
+    });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+
+    const list = element('itemsList');
+    list.scrollTop = 50;
+    finishMonitoring();
+    await flushPopup();
+    list.scrollTop = 173;
+    finishList();
+    await flushPopup();
+
+    expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
+    expect(list.scrollTop).toBe(173);
   });
 
   it('discards a product captured from a different page', async () => {
@@ -1205,7 +1244,7 @@ async function setupPopup(
       if (options.saveFailure) return Promise.resolve({ok:false,error:'Could not save. Try again.'});
       return watchlist.save((message as {type:string; product:SavedProduct}).product).then(result => ({ok:true,result}));
     }
-    if (message.type === "TRACER_WATCHLIST_LIST") return watchlist.list().then(result => ({ok:true,result}));
+    if (message.type === "TRACER_WATCHLIST_LIST") return (options.listSavedItems?.(watchlist) ?? watchlist.list()).then(result => ({ok:true,result}));
     if (message.type === 'TRACER_WATCHLIST_MONITOR') return (options.refreshSavedItems?.(watchlist) ?? Promise.resolve()).then(() => ({ok:true}));
     if (message.type === "TRACER_WATCHLIST_REMOVE") return watchlist.remove((message as {type:string; id:string}).id).then(result => ({ok:true,result}));
     if (message.type === "TRACER_WATCHLIST_CLEAR") return watchlist.clearSaved().then(result => ({ok:true,result}));

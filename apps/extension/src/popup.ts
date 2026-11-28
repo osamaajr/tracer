@@ -2586,8 +2586,7 @@ function selectSavedImage(offset: -1 | 1): void {
 
 async function showSavedItems(refresh = true): Promise<void> {
   const runId = ++itemsLoadRunId;
-  const preserveList = !refresh && currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true';
-  const previousScrollTop = preserveList ? itemsList.scrollTop : 0;
+  const preserveList = currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true';
   setItemsSegment(true);
   renderState('items', 'Your items', '');
   if (!preserveList) {
@@ -2633,8 +2632,11 @@ async function showSavedItems(refresh = true): Promise<void> {
       row.append(footer);
       rows.append(row);
     }
+    // The list request can finish while someone is scrolling. Capture the
+    // current position immediately before replacing rows, not before await.
+    const scrollTop = preserveList ? itemsList.scrollTop : 0;
     itemsList.replaceChildren(rows);
-    if (preserveList) itemsList.scrollTop = previousScrollTop;
+    if (preserveList) itemsList.scrollTop = scrollTop;
     if (refresh && monitoringEnabled) {
       void watchlistRequest('MONITOR', { onlyStale: true }).then(() => {
         if (runId === itemsLoadRunId && currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true') void showSavedItems(false);
