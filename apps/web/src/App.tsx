@@ -155,6 +155,10 @@ function LandingPageB() {
       <div className="landing-b-sky" ref={skyRef}>
         <LandingHeader />
         <HeroSectionB />
+        <div className="landing-b-cloud-reveal" aria-hidden="true">
+          <span className="landing-b-cloud-reveal-left" />
+          <span className="landing-b-cloud-reveal-right" />
+        </div>
         <div className="landing-b-cloud-bridge" aria-hidden="true" />
       </div>
       <LandingBValueStatement />
