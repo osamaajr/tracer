@@ -17,3 +17,7 @@ Saved-list refreshes keep existing rows and their order while the list remains o
 - Confirmed release manifest 0.1.15 and production HTTPS API and dashboard endpoints. The bundle still contains localhost strings in development guards and URL validation; it does not embed the development API or dashboard base URLs or demo price overrides.
 
 The automated DOM harness does not emulate Chrome's pixel-level scroll behavior. A live installed-extension scroll check remains necessary after the Store update reaches the user's Chrome profile.
+
+## Store submission
+
+The 0.1.15 customer ZIP was uploaded to the existing Tracer item with the same permissions as 0.1.14. Google confirmed the submission, and the dashboard showed **Pending review** on 4 December. The submission dialog's automatic-publication option was selected. Version 0.1.14 remains the published package while review is pending.
