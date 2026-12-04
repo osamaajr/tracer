@@ -2584,6 +2584,71 @@ function selectSavedImage(offset: -1 | 1): void {
   image.src = selectedImage;
 }
 
+function savedRowRenderKey(item: SavedItem): string {
+  return JSON.stringify([
+    item.name, item.retailer, item.canonicalUrl, item.imageUrl,
+    item.savedPrice, item.currentPrice, item.priceDropAmount,
+    item.monitoringStatus, item.availability, monitoringEnabled,
+  ]);
+}
+
+function createSavedRow(item: SavedItem): HTMLElement {
+  const row = document.createElement('article');
+  row.className = 'saved-row';
+  row.dataset.savedId = item.id;
+  row.dataset.renderKey = savedRowRenderKey(item);
+  row.dataset.alert = String(item.monitoringStatus === 'price_dropped');
+  renderSavedProduct(row, item);
+  const footer = document.createElement('footer');
+  const open = document.createElement('a');
+  open.innerHTML = 'Open item <span class="open-item-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5M8 8l6-6M13 9v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  open.setAttribute('aria-label', 'Open item');
+  open.href = item.canonicalUrl;
+  open.target = '_blank';
+  open.rel = 'noopener noreferrer';
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = 'Remove';
+  remove.setAttribute('aria-label', `Remove ${item.name} from Saved`);
+  remove.addEventListener('click', () => {
+    remove.disabled = true;
+    void watchlistRequest('REMOVE', {id:item.id}).then(() => showSavedItems()).catch(() => { remove.textContent = 'Retry removal'; remove.disabled = false; });
+  });
+  footer.append(open, remove);
+  row.append(footer);
+  return row;
+}
+
+function renderSavedRows(items: SavedItem[], preserveList: boolean): void {
+  const existingRows = preserveList
+    ? new Map(Array.from(itemsList.querySelectorAll<HTMLElement>('.saved-row[data-saved-id]'))
+      .map((row) => [row.dataset.savedId!, row]))
+    : new Map<string, HTMLElement>();
+
+  if (existingRows.size === 0) {
+    const rows = document.createDocumentFragment();
+    for (const item of items) rows.append(createSavedRow(item));
+    itemsList.replaceChildren(rows);
+    itemsList.scrollTop = 0;
+    return;
+  }
+
+  // Monitoring can finish mid-scroll. Keep the current rows and their order
+  // instead of emptying the scroll container and rebuilding it underneath the user.
+  const nextIds = new Set(items.map((item) => item.id));
+  for (const [id, row] of existingRows) {
+    if (!nextIds.has(id)) row.remove();
+  }
+  for (const item of items) {
+    const existing = existingRows.get(item.id);
+    if (!existing) {
+      itemsList.append(createSavedRow(item));
+    } else if (existing.dataset.renderKey !== savedRowRenderKey(item)) {
+      existing.replaceWith(createSavedRow(item));
+    }
+  }
+}
+
 async function showSavedItems(refresh = true): Promise<void> {
   const runId = ++itemsLoadRunId;
   const preserveList = currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true';
@@ -2608,36 +2673,7 @@ async function showSavedItems(refresh = true): Promise<void> {
       const alertDifference = Number(right.monitoringStatus === 'price_dropped') - Number(left.monitoringStatus === 'price_dropped');
       return alertDifference || right.savedAt.localeCompare(left.savedAt);
     });
-    const rows = document.createDocumentFragment();
-    for (const item of orderedItems) {
-      const row = document.createElement('article');
-      row.className = 'saved-row';
-      row.dataset.alert = String(item.monitoringStatus === 'price_dropped');
-      renderSavedProduct(row, item);
-      const footer = document.createElement('footer');
-      const open = document.createElement('a');
-      open.innerHTML = 'Open item <span class="open-item-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5M8 8l6-6M13 9v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
-      open.setAttribute('aria-label', 'Open item');
-      open.href = item.canonicalUrl;
-      open.target = '_blank';
-      open.rel = 'noopener noreferrer';
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.textContent = 'Remove';
-      remove.setAttribute('aria-label', `Remove ${item.name} from Saved`);
-      remove.addEventListener('click', () => {
-        remove.disabled = true;
-        void watchlistRequest('REMOVE', {id:item.id}).then(() => showSavedItems()).catch(() => { remove.textContent = 'Retry removal'; remove.disabled = false; });
-      });
-      footer.append(open, remove);
-      row.append(footer);
-      rows.append(row);
-    }
-    // The list request can finish while someone is scrolling. Capture the
-    // current position immediately before replacing rows, not before await.
-    const scrollTop = preserveList ? itemsList.scrollTop : 0;
-    itemsList.replaceChildren(rows);
-    if (preserveList) itemsList.scrollTop = scrollTop;
+    renderSavedRows(orderedItems, preserveList);
     if (refresh && monitoringEnabled) {
       void watchlistRequest('MONITOR', { onlyStale: true }).then(() => {
         if (runId === itemsLoadRunId && currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true') void showSavedItems(false);

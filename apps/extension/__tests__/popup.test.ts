@@ -289,7 +289,10 @@ describe("extension popup", () => {
         savedAt: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
         status: 'saved' as const,
       })),
-      refreshSavedItems: async () => { await monitoringGate; },
+      refreshSavedItems: async repository => {
+        await monitoringGate;
+        await repository.updateMonitoring('item-2', { lastCheckedAt: '2026-09-22T09:05:00Z' });
+      },
     });
     await flushPopup();
     element<HTMLButtonElement>('yourItemsMenu').click();
@@ -297,13 +300,66 @@ describe("extension popup", () => {
 
     const list = element('itemsList');
     expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
+    const rowsBeforeRefresh = Array.from(list.querySelectorAll('.saved-row'));
     list.scrollTop = 173;
     finishMonitoring();
     await flushPopup();
 
     expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
+    Array.from(list.querySelectorAll('.saved-row')).forEach((row, index) => {
+      expect(row).toBe(rowsBeforeRefresh[index]);
+    });
     expect(list.scrollTop).toBe(173);
     expect(text('itemsCount')).toBe('8 items');
+  });
+
+  it('updates only the changed saved row after monitoring without rebuilding the list', async () => {
+    let finishMonitoring!: () => void;
+    const monitoringGate = new Promise<void>((resolve) => { finishMonitoring = resolve; });
+    await setupPopup({
+      savedItems: Array.from({ length: 8 }, (_, index) => ({
+        id: `item-${index}`,
+        name: `Saved item ${index}`,
+        retailer: 'Shop',
+        retailerId: 'shop',
+        canonicalUrl: `https://shop.example.com/products/${index}`,
+        savedAt: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
+        status: 'saved' as const,
+        savedPrice: gbp(5_000),
+        currentPrice: gbp(5_000),
+        monitoringStatus: 'watching' as const,
+      })),
+      refreshSavedItems: async repository => {
+        await monitoringGate;
+        await repository.updateMonitoring('item-3', {
+          currentPrice: gbp(4_500),
+          priceDropAmount: gbp(500),
+          monitoringStatus: 'price_dropped',
+        });
+      },
+    });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+
+    const list = element('itemsList');
+    const rowsBeforeRefresh = new Map(Array.from(list.querySelectorAll<HTMLElement>('.saved-row'))
+      .map((row) => [row.dataset.savedId, row]));
+    list.scrollTop = 173;
+    finishMonitoring();
+    await flushPopup();
+
+    expect(list.scrollTop).toBe(173);
+    expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
+    expect(Array.from(list.querySelectorAll<HTMLElement>('.saved-row')).map((row) => row.dataset.savedId))
+      .toEqual(Array.from(rowsBeforeRefresh.keys()));
+    for (const [id, row] of rowsBeforeRefresh) {
+      const updated = Array.from(list.querySelectorAll<HTMLElement>('.saved-row'))
+        .find((candidate) => candidate.dataset.savedId === id);
+      expect(updated === row).toBe(id !== 'item-3');
+    }
+    expect(Array.from(list.querySelectorAll<HTMLElement>('.saved-row'))
+      .find((row) => row.dataset.savedId === 'item-3')?.textContent).toContain('£45 · current price');
   });
 
   it('keeps the latest scroll position when a saved-list refresh resolves during scrolling', async () => {
