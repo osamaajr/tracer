@@ -119,6 +119,8 @@ npm run build -w @tracer/extension
 
 Then open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked** with `apps/extension/dist`. Use **Reload** on the Tracer card after rebuilding. Keep `npm run dev` running for purchase protection and API-backed features.
 
+Each extension ID has its own saved data. A separately installed local preview does not automatically inherit items from the Chrome Web Store copy. Keep the unpacked folder at the same path and use **Reload** after rebuilding to preserve that copy’s saved items. Removing the extension deletes its local data.
+
 ### Try the customer flow
 
 1. Open a public HTTPS product page with reliable product metadata, then click the Tracer toolbar icon and choose **Save to Tracer**.
