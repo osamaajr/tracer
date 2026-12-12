@@ -20,13 +20,68 @@ import {
   type PurchaseFingerprint,
   type PurchaseRecord,
   type UserMonitoringPreference,
+  type SavedItem,
 } from "@tracer/core";
-import { clone, emptyStore, isMissingFileError, isMonitoringEnabled, type StoreState } from "./fileStore";
+import { clone, emptyStore, isMissingFileError, isMonitoringEnabled, type StoreState, type StoredSavedWatch } from "./fileStore";
+
+type SavedWatchPatch = Omit<Partial<StoredSavedWatch>, 'priceDropAmount' | 'priceDropPercent'> & {
+  priceDropAmount?: SavedItem['priceDropAmount'] | undefined;
+  priceDropPercent?: number | undefined;
+};
 
 export class FileTracerRepository implements TracerRepository {
   private queue: Promise<void> = Promise.resolve();
 
   constructor(private readonly filePath: string) {}
+
+  async replaceSavedWatches(userId: string, items: SavedItem[]): Promise<StoredSavedWatch[]> {
+    return this.mutate((state) => {
+      const lastSyncedAt = new Date().toISOString();
+      const previous = new Map(state.savedWatches.filter(item => item.userId === userId).map(item => [item.id, item]));
+      const next = items.map(item => {
+        const old = previous.get(item.id);
+        const sameBaseline = old?.canonicalUrl === item.canonicalUrl &&
+          (!item.savedPrice || old?.savedPrice?.amountMinor === item.savedPrice.amountMinor &&
+          old?.savedPrice?.currency === item.savedPrice.currency);
+        return sameBaseline ? {
+          ...old, name: item.name, retailer: item.retailer, retailerId: item.retailerId,
+          sku: item.sku ?? old.sku, externalProductId: item.externalProductId ?? old.externalProductId,
+          lastSyncedAt,
+        } as StoredSavedWatch : { ...item, userId, lastSyncedAt, monitoringStatus: item.savedPrice ? 'watching' : 'unavailable' } as StoredSavedWatch;
+      });
+      state.savedWatches = [...state.savedWatches.filter(item => item.userId !== userId), ...next];
+      return clone(next);
+    });
+  }
+
+  async listSavedWatches(userId: string): Promise<StoredSavedWatch[]> {
+    const state = await this.read();
+    return clone(state.savedWatches.filter(item => item.userId === userId));
+  }
+
+  async claimSavedWatches(now: string, limit: number): Promise<StoredSavedWatch[]> {
+    return this.mutate((state) => {
+      // An uninstalled extension stops renewing its lease. Expire abandoned
+      // watches so they do not keep making paid requests indefinitely.
+      state.savedWatches = state.savedWatches.filter(item => !item.lastSyncedAt ||
+        Date.parse(now) - Date.parse(item.lastSyncedAt) < 45 * 24 * 60 * 60_000);
+      const due = state.savedWatches
+        .filter(item => isMonitoringEnabled(state, item.userId) &&
+          (!item.lastSyncedAt || Date.parse(now) - Date.parse(item.lastSyncedAt) < 30 * 24 * 60 * 60_000) &&
+          (!item.lastAttemptedAt || Date.parse(now) - Date.parse(item.lastAttemptedAt) >= 24 * 60 * 60_000))
+        .sort((a, b) => (a.lastAttemptedAt ?? '').localeCompare(b.lastAttemptedAt ?? ''))
+        .slice(0, limit);
+      for (const item of due) item.lastAttemptedAt = now;
+      return clone(due);
+    });
+  }
+
+  async updateSavedWatch(userId: string, id: string, canonicalUrl: string, update: SavedWatchPatch): Promise<void> {
+    await this.mutate((state) => {
+      const item = state.savedWatches.find(watch => watch.userId === userId && watch.id === id && watch.canonicalUrl === canonicalUrl);
+      if (item) Object.assign(item, update);
+    });
+  }
 
   async upsertProduct(input: ProductUpsertInput): Promise<ProductRecord> {
     return this.mutate((state) => {
@@ -501,6 +556,7 @@ export class FileTracerRepository implements TracerRepository {
         opportunities: parsed.opportunities ?? [],
         activityEvents: parsed.activityEvents ?? [],
         monitoringPreferences: parsed.monitoringPreferences ?? [],
+        savedWatches: parsed.savedWatches ?? [],
       };
     } catch (error) {
       if (isMissingFileError(error)) {

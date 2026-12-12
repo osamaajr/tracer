@@ -1,5 +1,5 @@
 import { WatchlistRepository, connectAcceptedSavedItems, type AcceptedProtectionResponse } from "./watchlistRepository";
-import { isPrePurchaseCheckoutUrl, type SavedProduct } from "@tracer/core";
+import { isPrePurchaseCheckoutUrl, type SavedItem, type SavedProduct } from "@tracer/core";
 import type { PurchaseDraft } from "@tracer/core";
 import {
   buildPriceDropNotifications,
@@ -15,7 +15,7 @@ import {
 import {
   cleanupOrphanedMonitoringTabs,
   cleanupOrphanedMonitoringTab,
-  monitorSavedItems,
+  applySavedProductObservation,
 } from "./savedItemMonitor";
 import { savedMonitorReadyAtKey, shouldRunSavedMonitorAlarm } from "./savedMonitorAlarm";
 import { configuredBaseUrl, defaultApiBaseUrl } from "./config";
@@ -104,11 +104,13 @@ let priceDropAlertsEnabledPromise: Promise<boolean> | null = null;
 // Register listeners synchronously so Chrome can deliver startup events.
 chrome.runtime.onInstalled.addListener(() => {
   void Promise.all([ensureSyncAlarm(), resetSavedMonitorAlarm(), cleanupOrphanedMonitoringTabs()]);
+  void syncSavedWatchlist().catch(() => undefined);
 });
 
 chrome.runtime.onStartup.addListener(() => {
   void resetAlarmsAfterStartup();
   void cleanupOrphanedMonitoringTabs();
+  void syncSavedWatchlist().catch(() => undefined);
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -118,7 +120,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === savedMonitorAlarmName) {
     void chrome.storage.session.get(savedMonitorReadyAtKey).then((stored) => {
       if (shouldRunSavedMonitorAlarm(alarm.scheduledTime, stored[savedMonitorReadyAtKey])) {
-        return monitorSavedItems(watchlist, monitoringDependencies);
+        return syncSavedWatchlist();
       }
       // An overdue alarm can arrive before onStartup, even in a fresh worker.
       if (stored[savedMonitorReadyAtKey] === undefined) return resetSavedMonitorAlarm();
@@ -166,12 +168,14 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "sync" && changes.apiBaseUrl) {
     apiBaseUrlPromise = null;
+    void syncSavedWatchlist().catch(() => undefined);
   }
   if (areaName === "sync" && changes.priceDropAlertsEnabled) {
     priceDropAlertsEnabledPromise = null;
   }
   if (areaName === "sync" && changes.monitoringEnabled) {
     void syncMonitoringPreference();
+    void syncSavedWatchlist().catch(() => undefined);
   }
   if (areaName === "local" && changes.tracerUserId) {
     userIdPromise = null;
@@ -189,11 +193,11 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.tab || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
   let task: Promise<unknown>;
   switch (message.type) {
-    case 'TRACER_WATCHLIST_LIST': task = watchlist.list(); break;
-    case 'TRACER_WATCHLIST_SAVE': task = watchlist.save(message.product as SavedProduct); break;
-    case 'TRACER_WATCHLIST_REMOVE': task = watchlist.remove(message.id); break;
-    case 'TRACER_WATCHLIST_CLEAR': task = watchlist.clearSaved(); break;
-    case 'TRACER_WATCHLIST_MONITOR': task = monitorSavedItems(watchlist, monitoringDependencies, message.onlyStale ? 'stale' : message.onlyUnavailable ? "unavailable" : "all"); break;
+    case 'TRACER_WATCHLIST_LIST': task = watchlist.list(); void syncSavedWatchlist().catch(() => undefined); break;
+    case 'TRACER_WATCHLIST_SAVE': task = watchlist.save(message.product as SavedProduct).then(result => { void syncSavedWatchlist().catch(() => undefined); return result; }); break;
+    case 'TRACER_WATCHLIST_REMOVE': task = watchlist.remove(message.id).then(() => { void syncSavedWatchlist().catch(() => undefined); }); break;
+    case 'TRACER_WATCHLIST_CLEAR': task = watchlist.clearSaved().then(() => { void syncSavedWatchlist().catch(() => undefined); }); break;
+    case 'TRACER_WATCHLIST_MONITOR': task = syncSavedWatchlist(); break;
     default: return false;
   }
   void task.then(result => respond({ok:true, result})).catch(() => respond({ok:false, error:'Could not update saved items. Please try again.'}));
@@ -619,6 +623,69 @@ async function resetSavedMonitorAlarm(): Promise<void> {
     delayInMinutes: savedMonitorPeriodMinutes,
     periodInMinutes: savedMonitorPeriodMinutes,
   });
+}
+
+let savedWatchSyncQueue: Promise<unknown> = Promise.resolve();
+
+function syncSavedWatchlist(): Promise<void> {
+  // Serialize syncs so a slower request cannot restore an item that was just
+  // removed. Each queued run reads the latest local list before uploading it.
+  const task = savedWatchSyncQueue.then(runSavedWatchSync, runSavedWatchSync);
+  savedWatchSyncQueue = task.catch(() => undefined);
+  return task;
+}
+
+async function runSavedWatchSync(): Promise<void> {
+  const [items, settings, apiBaseUrl, userId] = await Promise.all([
+    watchlist.list(), chrome.storage.sync.get('monitoringEnabled'), getApiBaseUrl(), getUserId(),
+  ]);
+  const monitoringEnabled = settings.monitoringEnabled !== false;
+  try {
+    const response = await fetchApi(`${apiBaseUrl}/api/saved-watchlist`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'x-tracer-user-id': userId },
+      body: JSON.stringify({ monitoringEnabled, items: items.map(item => ({
+        id: item.id, name: item.name, retailer: item.retailer, retailerId: item.retailerId,
+        canonicalUrl: item.canonicalUrl, savedAt: item.savedAt,
+        ...(item.savedPrice ? { savedPrice: item.savedPrice } : {}),
+        ...(item.sku ? { sku: item.sku } : {}),
+        ...(item.externalProductId ? { externalProductId: item.externalProductId } : {}),
+      })) }),
+    });
+    if (!response.ok) throw new Error(`Saved monitoring returned ${response.status}`);
+    const result = await response.json() as { items?: SavedItem[] };
+    if (!Array.isArray(result.items)) throw new Error('Saved monitoring returned invalid data');
+    const local = new Map(items.map(item => [item.id, item]));
+    for (const remote of result.items) {
+      const item = local.get(remote.id);
+      if (!item || item.canonicalUrl !== remote.canonicalUrl) continue;
+      if (remote.monitoringStatus === 'unavailable') {
+        if (monitoringEnabled) await watchlist.updateMonitoring(item.id, { monitoringStatus: 'unavailable' });
+        continue;
+      }
+      if (!remote.lastCheckedAt || !Number.isFinite(Date.parse(remote.lastCheckedAt)) ||
+          item.lastCheckedAt && Date.parse(remote.lastCheckedAt) <= Date.parse(item.lastCheckedAt)) continue;
+      if (!item.savedPrice && remote.savedPrice) {
+        await watchlist.updateMonitoring(item.id, { savedPrice: remote.savedPrice, currentPrice: remote.savedPrice });
+      }
+      await applySavedProductObservation(watchlist, item.id, {
+        name: remote.name, retailer: remote.retailer, retailerId: remote.retailerId,
+        canonicalUrl: remote.canonicalUrl,
+        ...(remote.availability ? { availability: remote.availability } : {}),
+        ...(remote.currentPrice ? { savedPrice: remote.currentPrice } : {}),
+      }, remote.lastCheckedAt, {
+        ...monitoringDependencies,
+        getPriceDropAlertsEnabled: async () => monitoringEnabled && await getPriceDropAlertsEnabled(),
+      });
+    }
+  } catch (error) {
+    if (monitoringEnabled) {
+      for (const item of items) {
+        if (item.monitoringStatus !== 'out_of_stock') await watchlist.updateMonitoring(item.id, { monitoringStatus: 'unavailable' });
+      }
+    }
+    throw error;
+  }
 }
 
 async function syncMonitoringPreference(): Promise<void> {

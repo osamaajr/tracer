@@ -17,6 +17,8 @@ import {
   type PriceFetcher,
   type PurchaseDraft,
   type PurchaseLineItemDraft,
+  normalizeSavedUrl,
+  type SavedItem,
 } from "@tracer/core";
 import { requireAuthenticatedUser } from "./auth";
 import { type ApiConfig, loadConfig } from "./config";
@@ -24,6 +26,7 @@ import { createDevFixturePriceFetcher } from "./devFixturePriceFetcher";
 import { HttpPriceFetcher } from "./httpPriceFetcher";
 import { FileTracerRepository } from "./repositories/fileTracerRepository";
 import { PostgresTracerRepository } from "./repositories/postgresTracerRepository";
+import { runSavedWatchCycle } from './savedWatchMonitor';
 import { registerApiRateLimit } from "./rateLimit";
 import {
   devMonitoringQuerySchema,
@@ -46,6 +49,8 @@ export interface CreateServerOptions {
   config?: ApiConfig;
   repository?: TracerRepository;
   priceFetcher?: PriceFetcher;
+  savedPriceFetcher?: PriceFetcher;
+  savedWatchRepository?: FileTracerRepository;
 }
 
 type OpportunityRouteRequest = FastifyRequest<{
@@ -53,6 +58,21 @@ type OpportunityRouteRequest = FastifyRequest<{
     opportunityId: string;
   };
 }>;
+
+const savedWatchlistSchema = z.object({
+  monitoringEnabled: z.boolean(),
+  items: z.array(z.object({
+    id: z.string().min(1).max(100),
+    name: z.string().min(2).max(300),
+    retailer: z.string().min(1).max(120),
+    retailerId: z.string().min(1).max(120),
+    canonicalUrl: z.string().url().max(2048),
+    savedAt: z.iso.datetime(),
+    savedPrice: z.object({ amountMinor: z.number().int().positive(), currency: z.string().regex(/^[A-Z]{3}$/) }).optional(),
+    sku: z.string().max(120).optional(),
+    externalProductId: z.string().max(120).optional(),
+  })).max(50),
+});
 
 export async function createTracerServer(
   options: CreateServerOptions = {},
@@ -63,6 +83,10 @@ export async function createTracerServer(
     : new FileTracerRepository(config.dataFile));
   const configuredPriceFetcher = options.priceFetcher;
   const livePriceFetcher = configuredPriceFetcher ?? new HttpPriceFetcher();
+  const savedWatchRepository = options.savedWatchRepository ?? (repository instanceof FileTracerRepository ? repository : null);
+  const savedPriceFetcher = options.savedPriceFetcher ?? new HttpPriceFetcher({
+    maxAttempts: 1, requestTimeoutMs: 6_000,
+  });
   const app = Fastify({
     trustProxy: process.env.NODE_ENV === "production",
     logger:
@@ -111,6 +135,48 @@ export async function createTracerServer(
     }
     const summary = await runPriceMonitoringCycle({ repository, priceFetcher: livePriceFetcher });
     return { ok: true, summary };
+  });
+
+  app.get('/api/cron/saved', async (request, reply) => {
+    if (!config.cronSecret || request.headers.authorization !== `Bearer ${config.cronSecret}`) {
+      return reply.code(401).send({ error: 'authentication_required' });
+    }
+    if (!savedWatchRepository) return reply.code(503).send({ error: 'saved_monitoring_not_configured' });
+    return { ok: true, summary: await runSavedWatchCycle(savedWatchRepository, savedPriceFetcher) };
+  });
+
+  app.put('/api/saved-watchlist', async (request, reply) => {
+    const user = requireAuthenticatedUser(request, config);
+    if (!savedWatchRepository) return reply.code(503).send({ error: 'saved_monitoring_not_configured' });
+    const parsed = savedWatchlistSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_saved_watchlist' });
+    let items: SavedItem[];
+    try {
+      items = parsed.data.items.map(({ savedPrice, sku, externalProductId, ...item }) => ({
+        ...item,
+        canonicalUrl: normalizeSavedUrl(item.canonicalUrl),
+        status: 'saved' as const,
+        ...(savedPrice ? { savedPrice } : {}),
+        ...(sku ? { sku } : {}),
+        ...(externalProductId ? { externalProductId } : {}),
+      }));
+      if (new Set(items.map(item => item.id)).size !== items.length ||
+          items.some(item => !new URL(item.canonicalUrl).hostname || !item.retailerId.trim())) {
+        throw new Error('Invalid saved item identity');
+      }
+    } catch {
+      return reply.code(400).send({ error: 'invalid_saved_watchlist' });
+    }
+    await savedWatchRepository.setMonitoringEnabled(user.id, parsed.data.monitoringEnabled, new Date().toISOString());
+    const watches = await savedWatchRepository.replaceSavedWatches(user.id, items);
+    return { items: watches.map(({ userId: _userId, lastAttemptedAt: _attemptedAt, lastSyncedAt: _syncedAt, ...item }) => item) };
+  });
+
+  app.get('/api/saved-watchlist', async (request, reply) => {
+    const user = requireAuthenticatedUser(request, config);
+    if (!savedWatchRepository) return reply.code(503).send({ error: 'saved_monitoring_not_configured' });
+    const watches = await savedWatchRepository.listSavedWatches(user.id);
+    return { items: watches.map(({ userId: _userId, lastAttemptedAt: _attemptedAt, lastSyncedAt: _syncedAt, ...item }) => item) };
   });
 
   app.post("/api/purchases/protect", async (request, reply) => {

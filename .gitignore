@@ -10,3 +10,6 @@ coverage
 *.zip
 .DS_Store
 apps/web/dev-pages/extension-states/
+.vercel/
+.env.local
+.env.*.local

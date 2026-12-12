@@ -61,8 +61,8 @@ async function monitorSavedItem(
   item: SavedItem,
   watchlist: WatchlistRepository,
   dependencies: SavedItemMonitorDependencies,
+  checkedAt = new Date().toISOString(),
 ): Promise<void> {
-  const checkedAt = new Date().toISOString();
   try {
     const checkPrice = dependencies.checkPrice ?? checkSavedProductPrice;
     const monitoredProduct = await checkPrice(item);
@@ -133,6 +133,19 @@ async function monitorSavedItem(
       monitoringStatus: item.availability === 'out_of_stock' || item.monitoringStatus === 'out_of_stock' ? 'out_of_stock' : 'unavailable',
     });
   }
+}
+
+/** Apply a server observation through the existing drop and notification logic. */
+export async function applySavedProductObservation(
+  watchlist: WatchlistRepository,
+  itemId: string,
+  product: SavedProduct,
+  checkedAt: string,
+  dependencies: SavedItemMonitorDependencies,
+): Promise<void> {
+  const item = (await watchlist.list()).find(candidate => candidate.id === itemId);
+  if (!item) return;
+  await monitorSavedItem(item, watchlist, { ...dependencies, checkPrice: async () => product }, checkedAt);
 }
 
 export async function cleanupOrphanedMonitoringTabs(): Promise<void> {

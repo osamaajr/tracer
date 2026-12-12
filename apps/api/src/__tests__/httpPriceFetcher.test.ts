@@ -17,6 +17,24 @@ const product: ProductRecord = {
 };
 
 describe("HTTP price fetching", () => {
+  it('renders a blocked product remotely and applies the same price extraction', async () => {
+    const html = readFileSync(new URL('../../../../packages/core/fixtures/generic-store/product-pack-dropped.html', import.meta.url), 'utf8');
+    const calls: string[] = [];
+    const fetcher = new HttpPriceFetcher({
+      maxAttempts: 1,
+      fetchImpl: (async (url: string) => { calls.push(url); return new Response('blocked', { status: 403 }); }) as typeof fetch,
+      resolveHost: async () => [{ address: '93.184.216.34' }],
+      browserRenderer: async (url, hasProductPrice) => {
+        calls.push(url);
+        expect(hasProductPrice(html, url)).toBe(true);
+        return { html, pageUrl: url };
+      },
+    });
+    await expect(fetcher.fetchCurrentPrice(product)).resolves.toMatchObject({
+      price: { amountMinor: 7_200, currency: 'GBP' }, productUrl: product.canonicalUrl,
+    });
+    expect(calls).toEqual([product.canonicalUrl, product.canonicalUrl]);
+  });
   it("keeps the requested ProductGroup colour's price and stock state", async () => {
     const html = readFileSync(new URL("../../../../packages/core/src/__tests__/fixtures/footlocker-product-group.html", import.meta.url), "utf8");
     const fetcher = new HttpPriceFetcher({
@@ -70,6 +88,58 @@ describe("HTTP price fetching", () => {
     });
 
     await expect(fetcher.fetchCurrentPrice(product)).rejects.toThrow("public");
+  });
+
+  it("rejects a product host with no public DNS address before fetching", async () => {
+    let requests = 0;
+    const fetcher = new HttpPriceFetcher({
+      fetchImpl: (async () => { requests += 1; return new Response(''); }) as typeof fetch,
+      resolveHost: async () => [],
+      browserRenderer: async () => { throw new Error('Browser should not start'); },
+    });
+
+    await expect(fetcher.fetchCurrentPrice(product)).rejects.toThrow('no public DNS address');
+    expect(requests).toBe(0);
+  });
+
+  it("rejects a same-store redirect to a different product before extracting a price", async () => {
+    const fetcher = new HttpPriceFetcher({
+      maxAttempts: 1,
+      fetchImpl: (async () => new Response(null, {
+        status: 302,
+        headers: { location: 'https://shop.example.com/products/another-pack' },
+      })) as typeof fetch,
+      resolveHost: async () => [{ address: '93.184.216.34' }],
+      browserRenderer: async () => { throw new Error('Browser should not start'); },
+    });
+
+    await expect(fetcher.fetchCurrentPrice(product)).rejects.toThrow('different product');
+  });
+
+  it("uses the final page URL when a store adds a trailing slash", async () => {
+    const pageUrl = `${product.canonicalUrl}/`;
+    const html = `<html><head><script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org', '@type': 'Product',
+      name: product.name, url: pageUrl,
+      offers: { '@type': 'Offer', price: '72.00', priceCurrency: 'GBP', availability: 'https://schema.org/InStock' },
+    })}</script></head><body><h1>${product.name}</h1></body></html>`;
+    const requests: string[] = [];
+    const fetcher = new HttpPriceFetcher({
+      maxAttempts: 1,
+      fetchImpl: (async (url: string) => {
+        requests.push(url);
+        return url === product.canonicalUrl
+          ? new Response(null, { status: 301, headers: { location: pageUrl } })
+          : new Response(html);
+      }) as typeof fetch,
+      resolveHost: async () => [{ address: '93.184.216.34' }],
+      browserRenderer: async () => { throw new Error('Browser should not start'); },
+    });
+
+    await expect(fetcher.fetchCurrentPrice(product)).resolves.toMatchObject({
+      productUrl: product.canonicalUrl, price: { amountMinor: 7200, currency: 'GBP' },
+    });
+    expect(requests).toEqual([product.canonicalUrl, pageUrl]);
   });
 
   it("detects a current sale price from scoped product markup without JSON-LD", async () => {

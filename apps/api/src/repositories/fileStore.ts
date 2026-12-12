@@ -5,7 +5,14 @@ import type {
   ProductRecord,
   PurchaseRecord,
   UserMonitoringPreference,
+  SavedItem,
 } from "@tracer/core";
+
+export interface StoredSavedWatch extends SavedItem {
+  userId: string;
+  lastAttemptedAt?: string;
+  lastSyncedAt?: string;
+}
 
 export interface StoreState {
   products: ProductRecord[];
@@ -14,6 +21,7 @@ export interface StoreState {
   opportunities: OpportunityRecord[];
   activityEvents: ActivityEventRecord[];
   monitoringPreferences: UserMonitoringPreference[];
+  savedWatches: StoredSavedWatch[];
 }
 
 export const emptyStore: StoreState = {
@@ -23,6 +31,7 @@ export const emptyStore: StoreState = {
   opportunities: [],
   activityEvents: [],
   monitoringPreferences: [],
+  savedWatches: [],
 };
 
 export function clone<T>(value: T): T {

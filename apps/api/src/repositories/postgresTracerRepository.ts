@@ -87,5 +87,6 @@ function decodeState(raw: unknown): StoreState {
   ) {
     throw new Error("Invalid Tracer database state");
   }
+  if (!Array.isArray(state.savedWatches)) state.savedWatches = [];
   return clone(state as unknown as StoreState);
 }
