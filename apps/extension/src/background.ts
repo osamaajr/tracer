@@ -18,7 +18,8 @@ import {
   applySavedProductObservation,
 } from "./savedItemMonitor";
 import { savedMonitorReadyAtKey, shouldRunSavedMonitorAlarm } from "./savedMonitorAlarm";
-import { configuredBaseUrl, defaultApiBaseUrl } from "./config";
+import { configuredBaseUrl, defaultApiBaseUrl, collectionsPreviewEnabled } from "./config";
+import { collectionMessage } from './collectionsMessages';
 import { getTracerUserId } from "./identity";
 import { purchaseDraftForUpload, readPurchaseProtection } from "./purchaseProtection";
 
@@ -114,7 +115,7 @@ chrome.runtime.onStartup.addListener(() => {
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === syncAlarmName) {
+  if (alarm.name === syncAlarmName && !collectionsPreviewEnabled) {
     void syncOpportunities({ notify: true });
   }
   if (alarm.name === savedMonitorAlarmName) {
@@ -152,12 +153,13 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     autoOpenedPageByTab.delete(tabId);
     pageScanCache.delete(tabId);
   }
-  if (changeInfo.status === "complete" && tab.url && isLikelyPurchaseUrl(tab.url)) {
+  if (!collectionsPreviewEnabled && changeInfo.status === "complete" && tab.url && isLikelyPurchaseUrl(tab.url)) {
     scheduleAutomaticScan(tabId, tab.url);
   }
 });
 
 chrome.tabs.onActivated.addListener(({ tabId }) => {
+  if (collectionsPreviewEnabled) return;
   void chrome.tabs.get(tabId).then((tab) => {
     if (tab.url && isLikelyPurchaseUrl(tab.url)) {
       scheduleAutomaticScan(tabId, tab.url);
@@ -168,13 +170,12 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "sync" && changes.apiBaseUrl) {
     apiBaseUrlPromise = null;
-    void syncSavedWatchlist().catch(() => undefined);
   }
   if (areaName === "sync" && changes.priceDropAlertsEnabled) {
     priceDropAlertsEnabledPromise = null;
   }
   if (areaName === "sync" && changes.monitoringEnabled) {
-    void syncMonitoringPreference();
+    if (!collectionsPreviewEnabled) void syncMonitoringPreference();
     void syncSavedWatchlist().catch(() => undefined);
   }
   if (areaName === "local" && changes.tracerUserId) {
@@ -188,12 +189,19 @@ const monitoringDependencies = {
   createNotification,
 };
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (String(message?.type).startsWith('TRACER_COLLECTIONS_')) {
+    if (sender.tab || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
+    const task = collectionMessage(watchlist, message);
+    if (!task) return false;
+    void task.then(result => respond({ ok: true, result })).catch((error: unknown) => respond({ ok: false, error: error instanceof Error ? error.message : 'Could not update collections. Please try again.' }));
+    return true;
+  }
   if (!String(message?.type).startsWith('TRACER_WATCHLIST_')) return false;
   // Writes are only accepted from extension pages, never website content scripts.
   if (sender.tab || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
   let task: Promise<unknown>;
   switch (message.type) {
-    case 'TRACER_WATCHLIST_LIST': task = watchlist.list(); void syncSavedWatchlist().catch(() => undefined); break;
+    case 'TRACER_WATCHLIST_LIST': task = watchlist.list(); break;
     case 'TRACER_WATCHLIST_SAVE': task = watchlist.save(message.product as SavedProduct).then(result => { void syncSavedWatchlist().catch(() => undefined); return result; }); break;
     case 'TRACER_WATCHLIST_REMOVE': task = watchlist.remove(message.id).then(() => { void syncSavedWatchlist().catch(() => undefined); }); break;
     case 'TRACER_WATCHLIST_CLEAR': task = watchlist.clearSaved().then(() => { void syncSavedWatchlist().catch(() => undefined); }); break;
@@ -205,6 +213,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 });
 
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendResponse) => {
+  if (collectionsPreviewEnabled) return false;
   if (message.type === "TRACER_PURCHASE_PAGE_CANDIDATE") {
     void openPopupForDetectedPurchase(message, _sender).then((detected) => {
       sendResponse({ detected });
@@ -596,6 +605,10 @@ async function createNotification(input: {
 }
 
 async function ensureSyncAlarm(): Promise<void> {
+  if (collectionsPreviewEnabled) {
+    await chrome.alarms.clear(syncAlarmName);
+    return;
+  }
   const existing = await chrome.alarms.get(syncAlarmName);
 
   if (!existing) {
@@ -607,6 +620,10 @@ async function ensureSyncAlarm(): Promise<void> {
 }
 
 async function resetAlarmsAfterStartup(): Promise<void> {
+  if (collectionsPreviewEnabled) {
+    await Promise.all([chrome.alarms.clear(syncAlarmName), resetSavedMonitorAlarm()]);
+    return;
+  }
   await Promise.all([
     chrome.alarms.create(syncAlarmName, {
       delayInMinutes: startupSyncDelayMinutes,

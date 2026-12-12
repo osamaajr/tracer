@@ -1,4 +1,5 @@
 import { normalizeSavedUrl, savedMatchesPurchase, type SavedItem, type SavedProduct, type PurchaseDraft, type PurchaseRecord, type ProductRecord } from '@tracer/core';
+import { assertUniqueCollectionName, collectionLimit, collectionName, collectionsKey, collectionStorage, pruneCollectionItems, readCollections, uniqueIds, type CollectionsSnapshot, type ItemCollection } from './collections';
 
 export const watchlistKey = 'tracerWatchlistV1';
 type MonitoringUpdate = {
@@ -32,6 +33,79 @@ export class WatchlistRepository {
     await this.queue;
     return (await this.all()).filter(item => item.status === 'saved');
   }
+  private async collections(items: SavedItem[]): Promise<ItemCollection[]> {
+    const data = await this.storage.get(collectionsKey);
+    return pruneCollectionItems(readCollections(data[collectionsKey]), items);
+  }
+  snapshotCollections(): Promise<CollectionsSnapshot> {
+    return this.mutate(async items => ({ items: items.filter(item => item.status === 'saved'), collections: await this.collections(items) }));
+  }
+  createCollection(value: unknown): Promise<ItemCollection> {
+    return this.mutate(async items => {
+      const name = collectionName(value);
+      const collections = await this.collections(items);
+      assertUniqueCollectionName(name, collections);
+      if (collections.length >= collectionLimit) throw new Error(`You can create up to ${collectionLimit} collections.`);
+      const now = new Date().toISOString();
+      const collection = { id: crypto.randomUUID(), name, itemIds: [], createdAt: now, updatedAt: now };
+      await this.storage.set(collectionStorage([...collections, collection]));
+      return collection;
+    });
+  }
+  renameCollection(id: unknown, value: unknown): Promise<void> {
+    return this.mutate(async items => {
+      const name = collectionName(value);
+      const collections = await this.collections(items);
+      if (!collections.some(item => item.id === id)) throw new Error('This collection no longer exists.');
+      assertUniqueCollectionName(name, collections, String(id));
+      await this.storage.set(collectionStorage(collections.map(item => item.id === id ? { ...item, name, updatedAt: new Date().toISOString() } : item)));
+    });
+  }
+  deleteCollection(id: unknown): Promise<void> {
+    return this.mutate(async items => {
+      const collections = await this.collections(items);
+      if (typeof id !== 'string' || !collections.some(item => item.id === id)) throw new Error('This collection no longer exists.');
+      await this.storage.set(collectionStorage(collections.filter(item => item.id !== id)));
+    });
+  }
+  setCollectionItems(id: unknown, values: unknown): Promise<void> {
+    return this.mutate(async items => {
+      const itemIds = uniqueIds(values);
+      const collections = await this.collections(items);
+      if (!collections.some(item => item.id === id)) throw new Error('This collection no longer exists.');
+      const savedIds = new Set(items.filter(item => item.status === 'saved').map(item => item.id));
+      if (itemIds.some(itemId => !savedIds.has(itemId))) throw new Error('An item was removed from Saved. Reopen the item picker.');
+      await this.storage.set(collectionStorage(collections.map(item => item.id === id ? { ...item, itemIds, updatedAt: new Date().toISOString() } : item)));
+    });
+  }
+  setItemCollections(id: unknown, values: unknown): Promise<void> {
+    return this.mutate(async items => {
+      const ids = uniqueIds(values);
+      if (!items.some(item => item.id === id && item.status === 'saved')) throw new Error('This item is no longer in Saved.');
+      const collections = await this.collections(items);
+      if (ids.some(collectionId => !collections.some(item => item.id === collectionId))) throw new Error('A collection was removed. Reopen the collection picker.');
+      await this.storage.set(collectionStorage(collections.map(collection => ({
+        ...collection,
+        itemIds: ids.includes(collection.id) ? [...new Set([...collection.itemIds, String(id)])] : collection.itemIds.filter(itemId => itemId !== id),
+        updatedAt: new Date().toISOString(),
+      }))));
+    });
+  }
+  removeCollectionItem(id: unknown, itemId: unknown): Promise<void> {
+    return this.mutate(async items => {
+      const collections = await this.collections(items);
+      if (!collections.some(item => item.id === id)) throw new Error('This collection no longer exists.');
+      if (typeof itemId !== 'string') throw new Error('Choose a saved item.');
+      await this.storage.set(collectionStorage(collections.map(item => item.id === id ? { ...item, itemIds: item.itemIds.filter(value => value !== itemId), updatedAt: new Date().toISOString() } : item)));
+    });
+  }
+  private async removalStorage(items: SavedItem[]): Promise<Record<string, unknown>> {
+    const stored = await this.storage.get(collectionsKey);
+    // Legacy storage doesn't gain a collections key just from removing a product.
+    // An unreadable collections store must not cause Saved deletions to corrupt it.
+    const extra = stored[collectionsKey] === undefined ? {} : collectionStorage(pruneCollectionItems(readCollections(stored[collectionsKey]), items));
+    return { [watchlistKey]: items, ...extra };
+  }
   save(product: SavedProduct): Promise<{item: SavedItem; duplicate: boolean}> {
     return this.mutate(async items => {
       const canonicalUrl = normalizeSavedUrl(product.canonicalUrl);
@@ -53,11 +127,11 @@ export class WatchlistRepository {
     });
   }
   remove(id: string): Promise<void> {
-    return this.mutate(async items => { await this.storage.set({[watchlistKey]: items.filter(item => item.id !== id || item.status !== 'saved')}); });
+    return this.mutate(async items => { await this.storage.set(await this.removalStorage(items.filter(item => item.id !== id || item.status !== 'saved'))); });
   }
   clearSaved(): Promise<void> {
     return this.mutate(async items => {
-      await this.storage.set({[watchlistKey]: items.filter(item => item.status !== 'saved')});
+      await this.storage.set(await this.removalStorage(items.filter(item => item.status !== 'saved')));
     });
   }
   updateMonitoring(id: string, update: MonitoringUpdate): Promise<SavedItem | null> {

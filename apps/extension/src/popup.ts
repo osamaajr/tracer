@@ -20,7 +20,9 @@ import {
   setPendingPurchases,
   type PendingProtectedPurchase,
 } from "./pendingPurchases";
-import { configuredBaseUrl, defaultApiBaseUrl, defaultDashboardBaseUrl, defaultUserId } from "./config";
+import { configuredBaseUrl, defaultApiBaseUrl, defaultDashboardBaseUrl, defaultUserId, collectionsPreviewEnabled } from "./config";
+import { CollectionsView, openItemSvg, removeItemSvg } from './collectionsView';
+import { collectionsKey } from './collections';
 import { getTracerUserId } from "./identity";
 import { clearPurchasePriceCheck, readPurchasePriceChecks, savePurchasePriceCheck } from "./purchasePriceCache";
 
@@ -300,7 +302,7 @@ let dashboardBaseUrl = defaultDashboardBaseUrl;
 let protectedPurchaseId: string | null = null;
 let itemsReturnState: PopupState = "empty";
 let settingsReturnState: PopupState = "empty";
-let settingsReturnSegment: "protected" | "saved" = "protected";
+let settingsReturnSegment: "protected" | "saved" | "collections" = "protected";
 let selectedPurchaseId: string | null = null;
 let detailRenderId = 0;
 type PriceCheckResult =
@@ -326,11 +328,43 @@ let activeProductPageUrl: string | null = null;
 let pendingProductImages: { tabId: number; pageUrl: string; candidates: string[] } | null = null;
 const savedImagePreloads = new Map<string, HTMLImageElement>();
 const savedTab = getElement<HTMLButtonElement>('savedTab');
+const collectionsTab = getElement<HTMLButtonElement>('collectionsTab');
 const protectedTab = getElement<HTMLButtonElement>('protectedTab');
 const saveToTracer = getElement<HTMLButtonElement>('saveToTracer');
 const watchFeedback = getElement<HTMLElement>('watchFeedback');
+const collectionsView = new CollectionsView({
+  app, list: itemsList, count: itemsCount, savedTab, collectionsTab, protectedTab,
+  request: async <T>(action: string, payload: Record<string, unknown> = {}): Promise<T> => {
+    const response = await chrome.runtime.sendMessage({ type: `TRACER_COLLECTIONS_${action}`, ...payload }) as { ok: boolean; result: T; error?: string };
+    if (!response?.ok) throw new Error(response?.error || 'Collections are unavailable. Please try again.');
+    return response.result;
+  },
+  watchlist: watchlistRequest,
+  showItems: () => { renderState('items', 'Your items', ''); },
+  renderProduct: renderSavedProduct,
+  displayItem: displaySavedPriceDrop,
+  updateCount: count => { savedItemCount = count; updateMenuItemsCount(); },
+  monitoringEnabled: () => monitoringEnabled,
+});
+if (collectionsView) {
+  app.dataset.collectionsEnabled = 'true';
+  setItemsSegment(true);
+  clearSavedItems.querySelector('p')!.textContent = 'Remove all saved items. Your empty collections stay.';
+  if (collectionsPreviewEnabled) {
+    app.dataset.collectionsPreview = 'true';
+    protectedTab.hidden = true;
+    clearPurchasesPill.hidden = true;
+    const descriptions = getElement('settingsPanel').querySelectorAll('.settings-card-copy p');
+    if (descriptions[0]) descriptions[0].textContent = 'Get notified when a saved item drops in price.';
+    if (descriptions[1]) descriptions[1].textContent = 'Tracer checks your saved items automatically, including those in collections.';
+  }
+  chrome.storage.onChanged?.addListener((changes, area) => {
+    if (area === 'local' && (changes.tracerWatchlistV1 || changes[collectionsKey])) collectionsView.refresh();
+  });
+}
 traceStartupStage("popup DOM bindings ready", popupModuleStartedAt);
 savedTab.addEventListener('click', () => { void showSavedItems(); });
+collectionsTab.addEventListener('click', () => { void collectionsView.showCollections(); });
 protectedTab.addEventListener('click', () => { void showProtectedItems(); });
 getElement('viewSaved').addEventListener('click', () => { itemsReturnState = 'watchlist'; void showSavedItems(); });
 getElement('continueBrowsing').addEventListener('click', () => window.close());
@@ -637,6 +671,10 @@ async function scanActiveTab(): Promise<void> {
     }
     activeProductTabId = tab.id;
     activeProductPageUrl = tab.url ?? null;
+    if (collectionsPreviewEnabled && isLikelyPurchaseTab(tab.url, tab.title)) {
+      renderState('empty', 'Nothing to save here', 'Open Tracer on a product page to save it for later.');
+      return;
+    }
     if (tab.url && isPrePurchaseCheckoutUrl(tab.url)) {
       renderState("empty", "Nothing to save here", "Open Tracer after your order is complete.");
       return;
@@ -645,12 +683,17 @@ async function scanActiveTab(): Promise<void> {
     // Product routes do not need the order-confirmation extractor. Try the
     // lightweight save flow first so we avoid injecting the purchase bundle
     // and waking the background worker for an irrelevant scan.
-    if (!isLikelyPurchaseTab(tab.url, tab.title) && isLikelyProductTab(tab.url, tab.title)) {
+    if (collectionsPreviewEnabled || (!isLikelyPurchaseTab(tab.url, tab.title) && isLikelyProductTab(tab.url, tab.title))) {
       const savedItemsStartedAt = performance.now();
       const savedItemsPromise = watchlistRequest<SavedItem[]>('LIST').catch(() => []);
-      for (let attempt = 0; attempt <= pageDetectionRetryDelaysMs.length; attempt += 1) {
+      // The preview can inspect any shopping page, including unfamiliar URL
+      // shapes. Only wait for late product data when the tab still looks like
+      // a product or is actively loading; ordinary pages should open promptly.
+      const retryDelays = isLikelyProductTab(tab.url, tab.title) || tab.status === "loading"
+        ? pageDetectionRetryDelaysMs : [];
+      for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
         if (attempt > 0) {
-          const delayMs = pageDetectionRetryDelaysMs[attempt - 1]!;
+          const delayMs = retryDelays[attempt - 1]!;
           await new Promise<void>((resolve) => window.setTimeout(resolve, delayMs));
           if (runId !== activeScanRunId) return;
         }
@@ -662,7 +705,7 @@ async function scanActiveTab(): Promise<void> {
           savedItemsPromise,
           savedItemsStartedAt,
         );
-        traceStartupStage(attempt === 0 ? "product-first extraction + saved-state lookup" : `product extraction retry after ${pageDetectionRetryDelaysMs[attempt - 1]}ms`, productScanStartedAt);
+        traceStartupStage(attempt === 0 ? "product-first extraction + saved-state lookup" : `product extraction retry after ${retryDelays[attempt - 1]}ms`, productScanStartedAt);
         if (productWasFound) return;
       }
       renderState(
@@ -865,6 +908,7 @@ function renderProtectedPurchase(options: {
 }
 
 function renderState(state: PopupState, title: string, copy: string): void {
+  if (state !== 'items') collectionsView?.leave();
   currentState = state;
   app.dataset.screen = state;
   app.dataset.retryable = "false";
@@ -1121,7 +1165,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string)
 }
 
 function refreshOpportunityStatus(): Promise<void> {
-  const protectedCount = new Promise<void>((resolve) => {
+  const protectedCount = collectionsPreviewEnabled ? Promise.resolve() : new Promise<void>((resolve) => {
     chrome.runtime.sendMessage({ type: "TRACER_SYNC_OPPORTUNITIES" }, (response?: SyncMessageResponse) => {
       if (response?.ok) {
         protectedItemCount = response.response.protectedPurchaseCount;
@@ -1136,7 +1180,7 @@ function refreshOpportunityStatus(): Promise<void> {
 }
 
 function updateMenuItemsCount(): void {
-  menuItemsCount.textContent = `(${protectedItemCount + savedItemCount})`;
+  menuItemsCount.textContent = `(${(collectionsPreviewEnabled ? 0 : protectedItemCount) + savedItemCount})`;
 }
 
 function sumLineItemTotals(items: PurchaseLineItemDraft[]): Money | null {
@@ -1249,8 +1293,8 @@ function openSettings(): void {
   if (currentState !== "settings") {
     settingsReturnState = currentState;
     settingsReturnSegment = currentState === "items" && savedTab.getAttribute("aria-pressed") === "true"
-      ? "saved"
-      : "protected";
+      ? "saved" : currentState === "items" && collectionsTab.getAttribute("aria-pressed") === "true"
+        ? "collections" : "protected";
   }
 
   renderState("settings", "Settings", "");
@@ -1264,13 +1308,19 @@ function closeSettings(): void {
   const returnState = settingsReturnState;
   renderState(returnState, "", "");
 
+  if (returnState === 'items' && settingsReturnSegment === 'collections') {
+    void collectionsView.restore();
+    return;
+  }
+
   if (returnState === "items" && settingsReturnSegment === "saved") {
     void showSavedItems();
     return;
   }
 
-  if (returnState === "items" && dashboardCache) {
-    renderProtectedItems(dashboardCache, itemsLoadRunId);
+  if (returnState === "items") {
+    void showProtectedItems();
+    return;
   }
 
   if (returnState === "detail" && dashboardCache && selectedPurchaseId) {
@@ -1311,7 +1361,8 @@ async function toggleSetting(
     await chrome.storage.sync.set({ [key]: next });
     if (key === "monitoringEnabled") {
       monitoringEnabled = next;
-      void persistMonitoringSetting(next).catch(() => undefined);
+      if (!collectionsPreviewEnabled) void persistMonitoringSetting(next).catch(() => undefined);
+      if (collectionsView && currentState === 'items') collectionsView.refresh();
       if (currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true') {
         void showSavedItems();
       }
@@ -1513,6 +1564,8 @@ function navigateBack(): void {
   popupMenu.hidden = true;
   menuToggle.setAttribute("aria-expanded", "false");
 
+  if (collectionsView && currentState === 'items' && collectionsView.back()) return;
+
   if (currentState === "detail") {
     void showProtectedItems();
     return;
@@ -1535,6 +1588,11 @@ function navigateBack(): void {
 }
 
 async function showProtectedItems(options: { force?: boolean } = {}): Promise<void> {
+  if (collectionsPreviewEnabled) {
+    await collectionsView.showCollections();
+    return;
+  }
+  collectionsView.leave();
   setItemsSegment(false);
   const loadRunId = ++itemsLoadRunId;
   selectedPurchaseId = null;
@@ -2457,6 +2515,7 @@ async function isCurrentProductPage(tabId: number, pageUrl: string): Promise<boo
 
 function setItemsSegment(saved: boolean): void {
   savedTab.setAttribute('aria-pressed', String(saved));
+  collectionsTab.setAttribute('aria-pressed', 'false');
   protectedTab.setAttribute('aria-pressed', String(!saved));
 }
 
@@ -2584,72 +2643,8 @@ function selectSavedImage(offset: -1 | 1): void {
   image.src = selectedImage;
 }
 
-function savedRowRenderKey(item: SavedItem): string {
-  return JSON.stringify([
-    item.name, item.retailer, item.canonicalUrl, item.imageUrl,
-    item.savedPrice, item.currentPrice, item.priceDropAmount,
-    item.monitoringStatus, item.availability, monitoringEnabled,
-  ]);
-}
-
-function createSavedRow(item: SavedItem): HTMLElement {
-  const row = document.createElement('article');
-  row.className = 'saved-row';
-  row.dataset.savedId = item.id;
-  row.dataset.renderKey = savedRowRenderKey(item);
-  row.dataset.alert = String(item.monitoringStatus === 'price_dropped');
-  renderSavedProduct(row, item);
-  const footer = document.createElement('footer');
-  const open = document.createElement('a');
-  open.innerHTML = 'Open item <span class="open-item-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5M8 8l6-6M13 9v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
-  open.setAttribute('aria-label', 'Open item');
-  open.href = item.canonicalUrl;
-  open.target = '_blank';
-  open.rel = 'noopener noreferrer';
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.textContent = 'Remove';
-  remove.setAttribute('aria-label', `Remove ${item.name} from Saved`);
-  remove.addEventListener('click', () => {
-    remove.disabled = true;
-    void watchlistRequest('REMOVE', {id:item.id}).then(() => showSavedItems()).catch(() => { remove.textContent = 'Retry removal'; remove.disabled = false; });
-  });
-  footer.append(open, remove);
-  row.append(footer);
-  return row;
-}
-
-function renderSavedRows(items: SavedItem[], preserveList: boolean): void {
-  const existingRows = preserveList
-    ? new Map(Array.from(itemsList.querySelectorAll<HTMLElement>('.saved-row[data-saved-id]'))
-      .map((row) => [row.dataset.savedId!, row]))
-    : new Map<string, HTMLElement>();
-
-  if (existingRows.size === 0) {
-    const rows = document.createDocumentFragment();
-    for (const item of items) rows.append(createSavedRow(item));
-    itemsList.replaceChildren(rows);
-    itemsList.scrollTop = 0;
-    return;
-  }
-
-  // Monitoring can finish mid-scroll. Keep the current rows and their order
-  // instead of emptying the scroll container and rebuilding it underneath the user.
-  const nextIds = new Set(items.map((item) => item.id));
-  for (const [id, row] of existingRows) {
-    if (!nextIds.has(id)) row.remove();
-  }
-  for (const item of items) {
-    const existing = existingRows.get(item.id);
-    if (!existing) {
-      itemsList.append(createSavedRow(item));
-    } else if (existing.dataset.renderKey !== savedRowRenderKey(item)) {
-      existing.replaceWith(createSavedRow(item));
-    }
-  }
-}
-
 async function showSavedItems(refresh = true): Promise<void> {
+  if (collectionsView) { await collectionsView.showSaved(refresh); return; }
   const runId = ++itemsLoadRunId;
   const preserveList = currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true';
   setItemsSegment(true);
@@ -2673,7 +2668,40 @@ async function showSavedItems(refresh = true): Promise<void> {
       const alertDifference = Number(right.monitoringStatus === 'price_dropped') - Number(left.monitoringStatus === 'price_dropped');
       return alertDifference || right.savedAt.localeCompare(left.savedAt);
     });
-    renderSavedRows(orderedItems, preserveList);
+    const rows = document.createDocumentFragment();
+    for (const item of orderedItems) {
+      const row = document.createElement('article');
+      row.className = 'saved-row';
+      row.dataset.alert = String(item.monitoringStatus === 'price_dropped');
+      renderSavedProduct(row, item);
+      const footer = document.createElement('footer');
+      const open = document.createElement('a');
+      open.className = 'collection-item-action collection-item-action-open';
+      open.innerHTML = `<span class="collection-action-label">Open item</span>${openItemSvg}`;
+      open.setAttribute('aria-label', 'Open item');
+      open.title = 'Open item';
+      open.href = item.canonicalUrl;
+      open.target = '_blank';
+      open.rel = 'noopener noreferrer';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'collection-item-action collection-item-action-remove';
+      remove.innerHTML = `<span class="collection-action-label">Remove</span>${removeItemSvg}`;
+      remove.setAttribute('aria-label', `Remove ${item.name} from Saved`);
+      remove.title = 'Remove from Saved';
+      remove.addEventListener('click', () => {
+        remove.disabled = true;
+        void watchlistRequest('REMOVE', {id:item.id}).then(() => showSavedItems()).catch(() => { remove.title = 'Retry removal'; remove.disabled = false; });
+      });
+      footer.append(open, remove);
+      row.append(footer);
+      rows.append(row);
+    }
+    // The list request can finish while someone is scrolling. Capture the
+    // current position immediately before replacing rows, not before await.
+    const scrollTop = preserveList ? itemsList.scrollTop : 0;
+    itemsList.replaceChildren(rows);
+    if (preserveList) itemsList.scrollTop = scrollTop;
     if (refresh && monitoringEnabled) {
       void watchlistRequest('MONITOR', { onlyStale: true }).then(() => {
         if (runId === itemsLoadRunId && currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true') void showSavedItems(false);

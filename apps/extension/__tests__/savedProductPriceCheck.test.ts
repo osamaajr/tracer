@@ -11,6 +11,24 @@ const fallback = () => vi.fn().mockResolvedValue(null);
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("direct saved-product checks", () => {
+  it('uses an already open H&M product tab when the direct request is blocked', async () => {
+    const hmItem: SavedProduct = {
+      name: 'Brushed-inside joggers', retailer: 'H&M', retailerId: 'store_www2-hm-com',
+      canonicalUrl: 'https://www2.hm.com/en_gb/productpage.1342704001.html',
+      sku: '1342704001',
+      savedPrice: { amountMinor: 1499, currency: 'GBP' },
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(new Response('Blocked', { status: 403 }));
+    const readOpenProduct = vi.fn().mockResolvedValue({
+      ...hmItem, name: 'Black Brushed-inside joggers for kids', savedPrice: { amountMinor: 1299, currency: 'GBP' },
+    });
+
+    expect(await checkSavedProductPrice(hmItem, { fetchImpl, readOpenProduct })).toMatchObject({
+      savedPrice: { amountMinor: 1299, currency: 'GBP' },
+    });
+    expect(readOpenProduct).toHaveBeenCalledWith(hmItem.canonicalUrl);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
   it.each([['B0H3WHDZK2', 589863], ['B0H4HYLQ71', 582245]])('checks a captured Amazon Brasil %s item in BRL without touching tabs', async (asin, amountMinor) => {
     const html = readFileSync(new URL(`../../../packages/core/src/__tests__/fixtures/amazon-br-${String(asin).toLowerCase()}.html`, import.meta.url), 'utf8');
     const captured = extractSavedProduct(parseHTML(html).document as unknown as Document, `https://www.amazon.com.br/dp/${asin}`)!;

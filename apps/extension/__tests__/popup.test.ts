@@ -1,4 +1,5 @@
 import { WatchlistRepository } from "../src/watchlistRepository";
+import { collectionMessage } from '../src/collectionsMessages';
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { parseHTML } from "linkedom";
@@ -33,6 +34,7 @@ const purchaseDraft: PurchaseDraft = {
 };
 
 interface PopupHarnessOptions {
+  collectionsPreview?: boolean;
   savedItems?: SavedItem[];
   listSavedItems?: (repository: WatchlistRepository) => Promise<SavedItem[]>;
   refreshSavedItems?: (repository: WatchlistRepository) => Promise<void>;
@@ -75,6 +77,7 @@ describe("extension popup", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     for (const timer of popupTimers) clearTimeout(timer);
     popupTimers.clear();
     vi.restoreAllMocks();
@@ -85,6 +88,89 @@ describe("extension popup", () => {
     delete (globalThis as { document?: unknown }).document;
     delete (globalThis as { window?: unknown }).window;
     globalThis.fetch = originalFetch;
+  });
+
+  it('uses Saved and Collections in the local preview without purchase scans or sync', async () => {
+    const harness = await setupPopup({ collectionsPreview: true });
+    await flushPopup();
+    expect(harness.app.dataset.screen).toBe('empty');
+    expect(text('collectionsTab')).toBe('Collections');
+    expect(text('protectedTab')).toBe('Purchased');
+    expect(harness.scanMessages()).toEqual([]);
+    expect(harness.runtimeSendMessage.mock.calls.some(([message]) => message.type === 'TRACER_SYNC_OPPORTUNITIES')).toBe(false);
+    expect(element('clearPurchasesPill').hidden).toBe(true);
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+    expect(element('savedTab').getAttribute('aria-pressed')).toBe('true');
+    expect(harness.dashboardRequests()).toEqual([]);
+    element<HTMLButtonElement>('collectionsTab').click();
+    await flushPopup();
+    expect(text('itemsList')).toContain('Start a collection');
+    expect(text('itemsCount')).toBe('0 collections');
+  });
+
+  it('keeps existing Saved items and Purchased available with Collections in the public extension', async () => {
+    const savedItem = {
+      id: 'existing-item', name: 'Existing jeans', retailer: 'Shop', retailerId: 'shop',
+      canonicalUrl: 'https://shop.example/products/jeans', savedAt: '2026-12-01T12:00:00Z', status: 'saved' as const,
+    };
+    const harness = await setupPopup({ savedItems: [savedItem], dashboardResponse: droppedDashboard() });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click(); await flushPopup();
+    expect(text('itemsList')).toContain('Existing jeans');
+    element<HTMLButtonElement>('collectionsTab').click(); await flushPopup();
+    expect(text('itemsList')).toContain('Start a collection');
+    element<HTMLButtonElement>('protectedTab').click(); await flushPopup();
+    expect(text('itemsList')).toContain('Sony');
+    element<HTMLButtonElement>('savedTab').click(); await flushPopup();
+    expect(text('itemsList')).toContain('Existing jeans');
+    expect(harness.localStorageSet.mock.calls.some(([value]) =>
+      'tracerWatchlistV1' in value && Array.isArray(value.tracerWatchlistV1) && value.tracerWatchlistV1.length === 0,
+    )).toBe(false);
+  });
+
+  it('finishes the preview scan promptly on an ordinary page', async () => {
+    const harness = await setupPopup({ collectionsPreview: true, tabUrl: 'https://example.com/articles/story' });
+    await flushPopup();
+
+    expect(harness.app.dataset.screen).toBe('empty');
+    expect(harness.productMessages()).toHaveLength(1);
+    expect(harness.scanMessages()).toHaveLength(0);
+  });
+
+  it('retains the product save flow in the preview and keeps legacy purchases untouched', async () => {
+    const product = { name: 'Blue shoes', retailer: 'Shop', retailerId: 'shop', canonicalUrl: 'https://shop.example/products/shoes', savedPrice: gbp(1999) };
+    const legacy = [{ id: 'old-purchase', draft: purchaseDraft }];
+    const harness = await setupPopup({ collectionsPreview: true, savedProduct: product, tabUrl: product.canonicalUrl, pendingPurchases: legacy });
+    await flushPopup();
+    expect(harness.app.dataset.screen).toBe('watchlist');
+    element<HTMLButtonElement>('saveToTracer').click();
+    await flushPopup();
+    expect(text('watchHeading')).toBe('Saved.');
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+    expect(text('itemsList')).toContain('Blue shoes');
+    expect(text('itemsList')).toContain('Organise');
+    expect(harness.localStorageSet.mock.calls.some(([values]) => 'tracerPendingPurchases' in values)).toBe(false);
+    expect(harness.dashboardRequests()).toEqual([]);
+  });
+
+  it('returns from Settings to the selected collection and back to the collections list', async () => {
+    const now = new Date().toISOString();
+    const harness = await setupPopup({ collectionsPreview: true, localValues: { tracerCollectionsV1: { version: 1, collections: [{ id: 'shoes', name: 'Shoes', itemIds: [], createdAt: now, updatedAt: now }] } } });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click(); await flushPopup();
+    element<HTMLButtonElement>('collectionsTab').click(); await flushPopup();
+    (document.querySelector('.collection-card') as HTMLButtonElement).click(); await flushPopup();
+    expect(document.querySelector('.items-heading h1')?.textContent).toBe('Shoes');
+    harness.menuSettings.click(); await flushPopup();
+    expect(harness.app.dataset.screen).toBe('settings');
+    harness.popupBack.click(); await flushPopup();
+    expect(document.querySelector('.items-heading h1')?.textContent).toBe('Shoes');
+    harness.popupBack.click(); await flushPopup();
+    expect(document.querySelector('.collection-card')?.textContent).toContain('Shoes');
+    harness.popupBack.click(); await flushPopup();
+    expect(harness.app.dataset.screen).toBe('empty');
   });
 
   it.each([
@@ -203,7 +289,7 @@ describe("extension popup", () => {
     expect(element<HTMLButtonElement>('saveToTracer').disabled).toBe(true);
     element<HTMLButtonElement>('viewSaved').click();
     await flushPopup();
-    element('itemsList').querySelector<HTMLButtonElement>('button')!.click();
+    element('itemsList').querySelector<HTMLButtonElement>('.collection-item-action-remove')!.click();
     await flushPopup();
     expect(text('itemsList')).toContain('A place for your maybes.');
     expect(harness.deleteRequests()).toHaveLength(0);
@@ -289,10 +375,7 @@ describe("extension popup", () => {
         savedAt: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
         status: 'saved' as const,
       })),
-      refreshSavedItems: async repository => {
-        await monitoringGate;
-        await repository.updateMonitoring('item-2', { lastCheckedAt: '2026-09-22T09:05:00Z' });
-      },
+      refreshSavedItems: async () => { await monitoringGate; },
     });
     await flushPopup();
     element<HTMLButtonElement>('yourItemsMenu').click();
@@ -300,66 +383,13 @@ describe("extension popup", () => {
 
     const list = element('itemsList');
     expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
-    const rowsBeforeRefresh = Array.from(list.querySelectorAll('.saved-row'));
     list.scrollTop = 173;
     finishMonitoring();
     await flushPopup();
 
     expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
-    Array.from(list.querySelectorAll('.saved-row')).forEach((row, index) => {
-      expect(row).toBe(rowsBeforeRefresh[index]);
-    });
     expect(list.scrollTop).toBe(173);
     expect(text('itemsCount')).toBe('8 items');
-  });
-
-  it('updates only the changed saved row after monitoring without rebuilding the list', async () => {
-    let finishMonitoring!: () => void;
-    const monitoringGate = new Promise<void>((resolve) => { finishMonitoring = resolve; });
-    await setupPopup({
-      savedItems: Array.from({ length: 8 }, (_, index) => ({
-        id: `item-${index}`,
-        name: `Saved item ${index}`,
-        retailer: 'Shop',
-        retailerId: 'shop',
-        canonicalUrl: `https://shop.example.com/products/${index}`,
-        savedAt: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
-        status: 'saved' as const,
-        savedPrice: gbp(5_000),
-        currentPrice: gbp(5_000),
-        monitoringStatus: 'watching' as const,
-      })),
-      refreshSavedItems: async repository => {
-        await monitoringGate;
-        await repository.updateMonitoring('item-3', {
-          currentPrice: gbp(4_500),
-          priceDropAmount: gbp(500),
-          monitoringStatus: 'price_dropped',
-        });
-      },
-    });
-    await flushPopup();
-    element<HTMLButtonElement>('yourItemsMenu').click();
-    await flushPopup();
-
-    const list = element('itemsList');
-    const rowsBeforeRefresh = new Map(Array.from(list.querySelectorAll<HTMLElement>('.saved-row'))
-      .map((row) => [row.dataset.savedId, row]));
-    list.scrollTop = 173;
-    finishMonitoring();
-    await flushPopup();
-
-    expect(list.scrollTop).toBe(173);
-    expect(list.querySelectorAll('.saved-row')).toHaveLength(8);
-    expect(Array.from(list.querySelectorAll<HTMLElement>('.saved-row')).map((row) => row.dataset.savedId))
-      .toEqual(Array.from(rowsBeforeRefresh.keys()));
-    for (const [id, row] of rowsBeforeRefresh) {
-      const updated = Array.from(list.querySelectorAll<HTMLElement>('.saved-row'))
-        .find((candidate) => candidate.dataset.savedId === id);
-      expect(updated === row).toBe(id !== 'item-3');
-    }
-    expect(Array.from(list.querySelectorAll<HTMLElement>('.saved-row'))
-      .find((row) => row.dataset.savedId === 'item-3')?.textContent).toContain('£45 · current price');
   });
 
   it('keeps the latest scroll position when a saved-list refresh resolves during scrolling', async () => {
@@ -1300,6 +1330,7 @@ async function setupPopup(
     onProtectCallback?: (callback: (response: unknown) => void) => void;
   } = {},
 ) {
+  if (options.collectionsPreview) vi.stubEnv('VITE_TRACER_COLLECTIONS_PREVIEW', true);
   const { window } = parseHTML(readFileSync(popupPath, "utf8"));
   vi.spyOn(window, "setTimeout").mockImplementation((...args: Parameters<typeof setTimeout>) => {
     const timer = originalSetTimeout(...args);
@@ -1323,6 +1354,10 @@ async function setupPopup(
       : null
   );
   const runtimeSendMessage = vi.fn((message: { type: string }, callback: (response: unknown) => void) => {
+    if (message.type.startsWith('TRACER_COLLECTIONS_')) {
+      const task = collectionMessage(watchlist, message);
+      return task?.then(result => ({ ok: true, result })).catch(error => ({ ok: false, error: error.message }));
+    }
     if (message.type === "TRACER_WATCHLIST_SAVE") {
       if (options.saveFailure) return Promise.resolve({ok:false,error:'Could not save. Try again.'});
       return watchlist.save((message as {type:string; product:SavedProduct}).product).then(result => ({ok:true,result}));

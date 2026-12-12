@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SavedItem } from "@tracer/core";
-import { cleanupOrphanedMonitoringTab, monitorSavedItems } from "../src/savedItemMonitor";
+import { applySavedProductObservation, cleanupOrphanedMonitoringTab, monitorSavedItems } from "../src/savedItemMonitor";
 import { WatchlistRepository, watchlistKey } from "../src/watchlistRepository";
 
 const money = (amountMinor: number) => ({ amountMinor, currency: "GBP" });
@@ -33,6 +33,15 @@ describe("legacy monitoring tab cleanup", () => {
 });
 
 describe("tab-free saved-item monitoring", () => {
+  it('applies a server price drop without requesting or opening a product tab', async () => {
+    const { watchlist, tabs, dependencies } = setup();
+    await applySavedProductObservation(watchlist, item.id, { ...item, savedPrice: money(3499) },
+      '2026-12-06T07:00:00.000Z', dependencies);
+    expect((await watchlist.list())[0]).toMatchObject({ currentPrice: money(3499),
+      monitoringStatus: 'price_dropped', lastCheckedAt: '2026-12-06T07:00:00.000Z' });
+    expect(dependencies.createNotification).toHaveBeenCalledTimes(1);
+    expect(tabs.create).not.toHaveBeenCalled();
+  });
   it('refreshes legacy and stale entries while skipping recent verified entries', async () => {
     const now = new Date().toISOString();
     const { watchlist, dependencies } = setup([

@@ -89,6 +89,9 @@ function matchesItem(item: SavedProduct, product: SavedProduct | null): product 
   const legacyGroupSku = verifiedFrasersProduct && item.sku === frasersId;
   if (item.sku && product.sku && item.sku !== product.sku && !legacyGroupSku) return false;
   if (item.externalProductId && product.externalProductId && item.externalProductId !== product.externalProductId) return false;
+  // H&M's article URL and SKU identify the same colour even if its displayed
+  // name gains a colour or audience qualifier after the item was saved.
+  if (/(^|\.)hm\.com$/i.test(expected.hostname) && item.sku && product.sku && item.sku === product.sku) return true;
   // These stores publish a stable product number even when the title and slug
   // change. Only skip the name comparison for a verified product and colour.
   if (verifiedFrasersProduct && product.sku && /^\d{8}$/.test(product.sku) && product.sku.startsWith(frasersId)
