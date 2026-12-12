@@ -592,13 +592,13 @@ function PrivacyPage() {
     <SitePage title="Privacy Policy" description="How Tracer handles product, purchase, and settings data." background="plain">
       <article className="policy-document">
         <PolicySection title="About this policy">
-          <p>Last updated 8 October 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
+          <p>Last updated 12 December 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
           <p>Where data-protection law applies, we act as the controller for the personal data described here. This policy reflects the current product and will be updated if that changes.</p>
         </PolicySection>
 
         <PolicySection title="Information the extension reads">
           <p>When the extension runs on a supported shopping or order page, it reads the page details needed for the feature you request. Depending on what the page exposes, this can include product name, retailer, URLs, product image, price, currency, quantity, purchase date, order reference, product identifier, or SKU.</p>
-          <p>It may also read a current price and availability from a public product page for an item being watched. It does not read your email inbox, payment-card numbers, or passwords. It uses matching shopping and order pages to identify a product or purchase, rather than collecting unrelated browsing content.</p>
+          <p>Tracer may also read the current price and availability from a public product page for an item being watched, using the API server. It does not read your email inbox, payment-card numbers, or passwords. It uses matching shopping and order pages to identify a product or purchase, rather than collecting unrelated browsing content.</p>
         </PolicySection>
 
         <PolicySection title="What is stored locally" emphasis>
@@ -609,7 +609,7 @@ function PrivacyPage() {
         <PolicySection title="What is sent to the API">
           <p>When you choose to protect a purchase, the extension sends the captured purchase and product information needed to create and monitor that protection. New purchase detections are matched against your existing protections on your device. If a purchase you already protected exposes a corrected final order total, that total may be sent to update its existing record. Order-page query strings and fragments are removed before upload because they may contain access tokens. The API stores purchase records, product details, price observations, monitoring preferences, opportunities, and activity events so Tracer can show protected items and notify you about relevant price changes.</p>
           <p>API requests include a random installation token that authenticates access to your protected purchases. The token stays in trusted extension storage; the API derives a pseudonymous identifier from it. Hosting and API logs may include your IP address, request path, time, response status, and diagnostic information used to operate and secure the service. Tracer does not request your precise location.</p>
-          <p>Saved watchlist items are primarily managed locally. The extension requests saved product pages in the background, or reads a matching product tab you already have open, to check current prices; the resulting price and monitoring status stay in extension storage unless you later protect that purchase.</p>
+          <p>To check saved products while Chrome is closed, the extension sends the API a watchlist containing each saved item’s name, retailer, public product URL, save time, original price when available, and optional product identifiers, along with whether monitoring is enabled. The API stores these details under your pseudonymous identifier and checks public product pages from its server. It stores the latest verified price, availability, check time, and monitoring status. The extension retrieves those results when it next syncs and can notify you of a price drop while Chrome is running. Price checks do not open product tabs on your device. Some retailers may block automated checks, in which case the last verified price is kept.</p>
         </PolicySection>
 
         <PolicySection title="How we use information">
@@ -632,7 +632,7 @@ function PrivacyPage() {
         </PolicySection>
 
         <PolicySection title="Retailers and service providers">
-          <p>Tracer checks public product pages and information displayed by the retailer whose order page you use. Retailers remain responsible for their own sites and privacy practices. Vercel hosts the website and API, including scheduled monitoring, and Neon stores protected-purchase data in Postgres. Chrome provides local extension storage and browser notifications. These providers may process information needed to operate their services. We do not sell personal information or share it for advertising; disclosures may occur when required by law or for security. Any business transfer of extension user data requires your explicit prior consent.</p>
+          <p>Tracer checks public product pages and information displayed by the retailer whose order page you use. Retailers remain responsible for their own sites and privacy practices. Vercel hosts the website and API, including scheduled monitoring, and Neon stores protected-purchase and saved-watchlist data in Postgres. Chrome provides local extension storage and browser notifications. These providers may process information needed to operate their services. We do not sell personal information or share it for advertising; disclosures may occur when required by law or for security. Any business transfer of extension user data requires your explicit prior consent.</p>
         </PolicySection>
 
         <PolicySection title="International transfers and security">
@@ -640,7 +640,7 @@ function PrivacyPage() {
         </PolicySection>
 
         <PolicySection title="Retention and deletion">
-          <p>Local saved-item and settings data remains until you remove it, clear it through the extension, uninstall the extension, or it is overwritten by Chrome. Protected-purchase records, observations, and related activity remain in the API while needed to provide monitoring and maintain service records. Deleting a protected purchase removes it and its related opportunities and activity, subject to backups, security records, legal obligations, and technical limits.</p>
+          <p>Local saved-item and settings data remains until you remove it, clear it through the extension, uninstall the extension, or it is overwritten by Chrome. Removing a saved item removes its server watch on the next successful sync. If the extension stops syncing, saved watches stop being checked after 30 days and are deleted after 45 days. Protected-purchase records, observations, and related activity remain in the API while needed to provide monitoring and maintain service records. Deleting a protected purchase removes it and its related opportunities and activity, subject to backups, security records, legal obligations, and technical limits.</p>
           <p>Server logs and operational records are kept only as long as reasonably necessary for security, reliability, and legal purposes.</p>
         </PolicySection>
 
