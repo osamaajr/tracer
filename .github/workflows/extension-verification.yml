@@ -1,0 +1,27 @@
+name: Extension verification
+on:
+  push:
+    branches:
+      - codex/collections-public-rollout
+  pull_request:
+    paths:
+      - 'apps/extension/**'
+      - 'packages/core/**'
+      - 'package-lock.json'
+      - '.github/workflows/extension-verification.yml'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run typecheck --workspace @tracer/extension
+      - run: npm test -- apps/extension/__tests__
+      - run: npm run build:release --workspace @tracer/extension
+        env:
+          VITE_TRACER_API_BASE_URL: https://api.tracercart.com
+          VITE_TRACER_DASHBOARD_BASE_URL: https://www.tracercart.com
