@@ -18,12 +18,11 @@ import {
   CalendarClock,
   ChevronRight,
   CheckCircle2,
-  Clock3,
+  Folder,
   Globe2,
   MoreHorizontal,
   RotateCcw,
   ShieldCheck,
-  ShoppingBag,
   X,
 } from "lucide-react";
 
@@ -178,7 +177,7 @@ function HeroSectionB() {
           Add to Chrome - It's free
         </a>
       </div>
-      <div className="hero-stage landing-b-hero-stage" aria-label="Tracer purchase monitoring preview">
+      <div className="hero-stage landing-b-hero-stage" aria-label="Tracer saved items preview">
         <HeroMonitoringVisual />
       </div>
     </section>
@@ -250,12 +249,12 @@ function HeroMonitoringVisual() {
           <span className="landing-b-watch-icon"><Bookmark aria-hidden="true" size={25} /></span>
           <div>
             <h2>Watching your item</h2>
-            <p>Saved or purchased, Tracer keeps checking the price for you.</p>
+            <p>Tracer keeps checking the price of your saved item.</p>
           </div>
         </div>
         <footer>
           <span><CheckCircle2 aria-hidden="true" size={14} />Saved</span>
-          <span>Watch after checkout</span>
+          <span>Price alerts on</span>
         </footer>
       </article>
 
@@ -277,10 +276,10 @@ function HeroMonitoringVisual() {
       />
       <FloatingAlertCard
         className="landing-b-alert-return"
-        copy="You bought a saved item. Tracer will keep watching for price drops."
-        icon={<ShoppingBag aria-hidden="true" size={23} />}
+        copy="Your running trainers are now in Weekend."
+        icon={<Folder aria-hidden="true" size={23} />}
         time="Just now"
-        title="Purchase detected"
+        title="Added to collection"
         tone="amber"
       />
     </div>
@@ -390,7 +389,7 @@ function LandingBFeatures() {
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
             <h3>We watch the price for you.</h3>
-            <p>Tracer keeps checking saved and purchased items, then lets you know when the price drops.</p>
+            <p>Tracer checks the prices of your saved items and lets you know when they drop.</p>
           </div>
           <div className="landing-b-feature-visual landing-b-drop-visual" aria-label="Tracer price-drop notification example">
             <div className="landing-b-feature-alert">
@@ -416,7 +415,7 @@ function LandingBFeatures() {
         <article className="landing-b-editorial-feature">
           <div className="landing-b-editorial-copy">
             <h3>Only hear about what matters.</h3>
-            <p>Get a heads-up when a saved or protected item drops in price.</p>
+            <p>Get a heads-up when a saved item drops in price.</p>
           </div>
           <div className="landing-b-feature-visual landing-b-update-visual" aria-label="Tracer activity alert example">
             <div className="landing-b-update-card">
@@ -436,20 +435,20 @@ function LandingBFeatures() {
 
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
-            <h3>Keep watching after you buy.</h3>
-            <p>After checkout, Tracer keeps checking the price and alerts you when it drops.</p>
+            <h3>Group finds into collections.</h3>
+            <p>Choose Organise on a saved item to add it to one or more collections. It stays in your Saved list, too.</p>
           </div>
-          <div className="landing-b-feature-visual landing-b-monitor-visual" aria-label="Tracer protected-purchase monitoring example">
+          <div className="landing-b-feature-visual landing-b-monitor-visual" aria-label="Running trainers saved in two collections">
             <div className="landing-b-monitor-card">
               <div className="landing-b-monitor-product">
                 <span className="landing-b-monitor-product-icon"><img src={productRunningTrainers} alt="Coral running trainers" width={400} height={400} loading="lazy" decoding="async" /></span>
                 <div><strong>Everyday running trainers</strong><p>ASOS</p></div>
               </div>
               <dl>
-                <div><dt>Paid</dt><dd>£120.00</dd></div>
-                <div><dt>Current price</dt><dd>£120.00</dd></div>
+                <div><dt><Folder aria-hidden="true" size={16} /> <span>Collection</span></dt><dd>Running</dd></div>
+                <div><dt><Folder aria-hidden="true" size={16} /> <span>Collection</span></dt><dd>Weekend</dd></div>
               </dl>
-              <footer><span><CheckCircle2 aria-hidden="true" size={15} /> Watching for drops</span><small><Clock3 aria-hidden="true" size={13} /> Checked just now</small></footer>
+              <footer><span><CheckCircle2 aria-hidden="true" size={15} /> In Saved</span><small>2 collections</small></footer>
             </div>
           </div>
         </article>
