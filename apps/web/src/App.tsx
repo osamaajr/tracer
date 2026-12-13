@@ -1,4 +1,6 @@
 import "./landing-b.css";
+import tracerDemoVideo from "./assets/demo/tracer-demo.mp4";
+import tracerDemoPoster from "./assets/demo/tracer-demo-poster.webp";
 import landingWordmark from "./assets/landing-b/tracer-wordmark-outline-transparent.webp";
 import productHeadphones from "./assets/product-headphones.webp?inline";
 import productDeskLamp from "./assets/products/desk-lamp.webp?inline";
@@ -13,12 +15,13 @@ import {
   ArrowDown,
   ArrowRight,
   Bookmark,
+  CalendarClock,
   ChevronRight,
   CheckCircle2,
   Clock3,
-  Folder,
   Globe2,
   MoreHorizontal,
+  RotateCcw,
   ShieldCheck,
   ShoppingBag,
   X,
@@ -166,16 +169,16 @@ function HeroSectionB() {
   return (
     <section className="hero landing-b-hero" id="install">
       <div className="hero-copy">
-        <h1>Save it all. Make it yours.</h1>
+        <h1>One list for everything you might buy.</h1>
         <p className="hero-text">
-          Keep finds from different shops in Saved, group them into collections, and get a heads-up when prices drop.
+          Save products from different shops as you browse. Tracer keeps them together and alerts you when a price drops.
         </p>
         <a className="primary-button hero-cta" href={getTrackedStoreUrl()} target="_blank" rel="noopener noreferrer" onClick={recordInstallClick}>
           <ChromeMark />
           Add to Chrome - It's free
         </a>
       </div>
-      <div className="hero-stage landing-b-hero-stage" aria-label="Tracer saved items and collections preview">
+      <div className="hero-stage landing-b-hero-stage" aria-label="Tracer purchase monitoring preview">
         <HeroMonitoringVisual />
       </div>
     </section>
@@ -243,25 +246,16 @@ function HeroMonitoringVisual() {
           <img src={landingWordmark} alt="Tracer" width={592} height={195} />
           <MoreHorizontal aria-hidden="true" size={20} />
         </header>
-        <div className="landing-b-hero-app">
-          <h2>Your items</h2>
-          <div className="landing-b-hero-tabs" aria-label="Tracer item views">
-            <span>Saved</span><span className="is-active">Collections</span><span>Protected</span>
-          </div>
-          <div className="landing-b-hero-folder">
-            <span className="landing-b-hero-folder-icon"><Folder aria-hidden="true" size={22} /></span>
-            <span><strong>Weekend finds</strong><small>3 items</small></span>
-            <ChevronRight aria-hidden="true" size={17} />
-          </div>
-          <div className="landing-b-hero-folder">
-            <span className="landing-b-hero-folder-icon landing-b-hero-folder-icon-blue"><Folder aria-hidden="true" size={22} /></span>
-            <span><strong>For the desk</strong><small>2 items</small></span>
-            <ChevronRight aria-hidden="true" size={17} />
+        <div className="landing-b-watch-body">
+          <span className="landing-b-watch-icon"><Bookmark aria-hidden="true" size={25} /></span>
+          <div>
+            <h2>Watching your item</h2>
+            <p>Saved or purchased, Tracer keeps checking the price for you.</p>
           </div>
         </div>
         <footer>
-          <span><CheckCircle2 aria-hidden="true" size={14} />All in Saved</span>
-          <span>Organised your way</span>
+          <span><CheckCircle2 aria-hidden="true" size={14} />Saved</span>
+          <span>Watch after checkout</span>
         </footer>
       </article>
 
@@ -275,10 +269,10 @@ function HeroMonitoringVisual() {
       />
       <FloatingAlertCard
         className="landing-b-alert-up"
-        copy={<><span>A place for every kind</span><br />of find.</>}
-        icon={<Folder aria-hidden="true" size={24} />}
+        copy={<><span>Keep products from different</span><br />shops in one place.</>}
+        icon={<Globe2 aria-hidden="true" size={24} />}
         time="Just now"
-        title="Collection created"
+        title="Saved from different shops"
         tone="blue"
       />
       <FloatingAlertCard
@@ -294,23 +288,65 @@ function HeroMonitoringVisual() {
 }
 
 function LandingBValueStatement() {
+  const demoVideoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = demoVideoRef.current;
+    if (!video) return;
+    let inView = false;
+    const updatePlayback = () => {
+      if (inView && !document.hidden && !video.ended) {
+        // Keep controls available if the browser declines muted inline autoplay.
+        void video.play().catch(() => undefined);
+      } else {
+        video.pause();
+      }
+    };
+    // Buffer before the player arrives, without downloading it at startup.
+    const preloadObserver = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      video.preload = "auto";
+      video.load();
+      preloadObserver.disconnect();
+    }, { rootMargin: "450px 0px" });
+    const playbackObserver = new IntersectionObserver(([entry]) => {
+      inView = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.25);
+      updatePlayback();
+    }, { rootMargin: "-100px 0px 0px", threshold: [0, 0.25] });
+    preloadObserver.observe(video);
+    playbackObserver.observe(video);
+    document.addEventListener("visibilitychange", updatePlayback);
+    return () => {
+      preloadObserver.disconnect();
+      playbackObserver.disconnect();
+      document.removeEventListener("visibilitychange", updatePlayback);
+      video.pause();
+    };
+  }, []);
+
   return (
     <section className="landing-b-value">
-      <h2>One place for every find. A collection for every plan.</h2>
-      <p className="landing-b-watchlist-note">Saved keeps your finds together. Collections let you group them for whatever comes next. Protected keeps purchases in their own view.</p>
-      <div className="landing-b-workspace-preview" role="img" aria-label="Tracer showing Saved, Collections, and Protected views">
-        <div className="landing-b-workspace-top"><img src={landingWordmark} alt="Tracer" width={592} height={195} /><span>Your items</span><MoreHorizontal aria-hidden="true" size={19} /></div>
-        <div className="landing-b-workspace-tabs"><span>Saved</span><span className="is-active">Collections</span><span>Protected</span></div>
-        <div className="landing-b-workspace-content">
-          <div className="landing-b-workspace-heading"><span><strong>Collections</strong><small>A place for every kind of find.</small></span><span className="landing-b-workspace-new">+ New collection</span></div>
-          <div className="landing-b-workspace-folders">
-            <div><span className="landing-b-workspace-cover"><img src={productRunningTrainers} alt="" /><img src={productDaypack} alt="" /></span><span><strong>Weekend finds</strong><small>3 items</small></span><ChevronRight aria-hidden="true" size={20} /></div>
-            <div><span className="landing-b-workspace-cover"><img src={productDeskLamp} alt="" /><img src={productHeadphones} alt="" /></span><span><strong>For the desk</strong><small>2 items</small></span><ChevronRight aria-hidden="true" size={20} /></div>
-          </div>
-        </div>
+      <h2>No more scattered wishlists, bookmarks, or tabs.</h2>
+      <p className="landing-b-watchlist-note">Save products from shopping pages into one list. Come back when you’re ready, or let Tracer check for price drops.</p>
+      <div className="landing-b-video" role="region" aria-label="Tracer product demo">
+        <video
+          ref={demoVideoRef}
+          className="landing-b-demo-video"
+          width={1920}
+          height={1242}
+          controls
+          muted
+          playsInline
+          preload="none"
+          poster={tracerDemoPoster}
+          aria-label="See Tracer in action"
+        >
+          <source src={tracerDemoVideo} type="video/mp4" />
+          Your browser doesn’t support this video. <a href={tracerDemoVideo}>Watch the demo</a>.
+        </video>
       </div>
       <p className="landing-b-watchlist-note landing-b-install-note">
-        Open a product page in Chrome and choose <strong>Save to Tracer</strong>. Your find stays in Saved, even if you add it to more than one collection.
+        Once installed, open a product page in Chrome, open Tracer from the extensions menu, and choose <strong>Save to Tracer</strong>.
       </p>
     </section>
   );
@@ -322,8 +358,8 @@ function LandingBFeatures() {
       <div className="landing-b-editorial-features">
         <article className="landing-b-editorial-feature">
           <div className="landing-b-editorial-copy">
-            <h3>Save now. Decide later.</h3>
-            <p>Save products from supported shopping pages into one list. Open an item when you’re ready to revisit it.</p>
+            <h3>Keep every find in one place.</h3>
+            <p>Save products from supported shopping pages and pick up where you left off.</p>
           </div>
           <div className="landing-b-feature-visual landing-b-save-visual" aria-label="Tracer saved items example">
             <div className="landing-b-save-card">
@@ -379,19 +415,20 @@ function LandingBFeatures() {
 
         <article className="landing-b-editorial-feature">
           <div className="landing-b-editorial-copy">
-            <h3>Put your finds in collections.</h3>
-            <p>Make a collection for an outfit, a room, or a future purchase. A saved item can belong to more than one.</p>
+            <h3>Only hear about what matters.</h3>
+            <p>Get a heads-up when a saved or protected item drops in price.</p>
           </div>
-          <div className="landing-b-feature-visual landing-b-update-visual" aria-label="Tracer collections example">
-            <div className="landing-b-collection-card">
-              <header><span><Folder aria-hidden="true" size={21} /></span><div><strong>Collections</strong><p>A place for every kind of find.</p></div></header>
-              <div className="landing-b-collection-row">
-                <span className="landing-b-collection-images"><img src={productRunningTrainers} alt="" /><img src={productDaypack} alt="" /></span>
-                <span><strong>Weekend finds</strong><small>3 items</small></span><ChevronRight aria-hidden="true" size={18} />
-              </div>
-              <div className="landing-b-collection-row">
-                <span className="landing-b-collection-images"><img src={productDeskLamp} alt="" /><img src={productHeadphones} alt="" /></span>
-                <span><strong>For the desk</strong><small>2 items</small></span><ChevronRight aria-hidden="true" size={18} />
+          <div className="landing-b-feature-visual landing-b-update-visual" aria-label="Tracer activity alert example">
+            <div className="landing-b-update-card">
+              <header>
+                <span><CalendarClock aria-hidden="true" size={20} /></span>
+                <div><strong>Price drop alert</strong><p>Your saved item costs less.</p></div>
+                <time>Now</time>
+              </header>
+              <div className="landing-b-update-detail">
+                <span><RotateCcw aria-hidden="true" size={21} /></span>
+                <div><strong>Ready when you are</strong><p>Open your item to see the latest price.</p></div>
+                <ChevronRight aria-hidden="true" size={20} />
               </div>
             </div>
           </div>
@@ -400,7 +437,7 @@ function LandingBFeatures() {
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
             <h3>Keep watching after you buy.</h3>
-            <p>Protected purchases have their own view. Tracer keeps checking their prices after checkout and alerts you when they drop.</p>
+            <p>After checkout, Tracer keeps checking the price and alerts you when it drops.</p>
           </div>
           <div className="landing-b-feature-visual landing-b-monitor-visual" aria-label="Tracer protected-purchase monitoring example">
             <div className="landing-b-monitor-card">
