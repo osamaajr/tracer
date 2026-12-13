@@ -15,13 +15,12 @@ import {
   ArrowDown,
   ArrowRight,
   Bookmark,
-  CalendarClock,
   ChevronRight,
   CheckCircle2,
   Folder,
   Globe2,
   MoreHorizontal,
-  RotateCcw,
+  ExternalLink,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -388,8 +387,8 @@ function LandingBFeatures() {
 
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
-            <h3>We watch the price for you.</h3>
-            <p>Tracer checks the prices of your saved items and lets you know when they drop.</p>
+            <h3>Let Tracer check for price drops.</h3>
+            <p>Get an alert showing the old price, the new price and how much you’d save.</p>
           </div>
           <div className="landing-b-feature-visual landing-b-drop-visual" aria-label="Tracer price-drop notification example">
             <div className="landing-b-feature-alert">
@@ -414,19 +413,19 @@ function LandingBFeatures() {
 
         <article className="landing-b-editorial-feature">
           <div className="landing-b-editorial-copy">
-            <h3>Only hear about what matters.</h3>
-            <p>Get a heads-up when a saved item drops in price.</p>
+            <h3>Go straight back to the shop.</h3>
+            <p>Choose Open item in your Saved list to return to the original product page.</p>
           </div>
-          <div className="landing-b-feature-visual landing-b-update-visual" aria-label="Tracer activity alert example">
+          <div className="landing-b-feature-visual landing-b-update-visual" aria-label="Opening a saved desk lamp at the shop">
             <div className="landing-b-update-card">
               <header>
-                <span><CalendarClock aria-hidden="true" size={20} /></span>
-                <div><strong>Price drop alert</strong><p>Your saved item costs less.</p></div>
-                <time>Now</time>
+                <span><Bookmark aria-hidden="true" size={20} /></span>
+                <div><strong>Desk lamp</strong><p>John Lewis · £48.00</p></div>
+                <time>Saved yesterday</time>
               </header>
               <div className="landing-b-update-detail">
-                <span><RotateCcw aria-hidden="true" size={21} /></span>
-                <div><strong>Ready when you are</strong><p>Open your item to see the latest price.</p></div>
+                <span><ExternalLink aria-hidden="true" size={21} /></span>
+                <div><strong>Open item</strong><p>View the lamp at John Lewis.</p></div>
                 <ChevronRight aria-hidden="true" size={20} />
               </div>
             </div>
