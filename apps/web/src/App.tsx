@@ -387,7 +387,7 @@ function LandingBFeatures() {
 
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
-            <h3>Let Tracer check for price drops.</h3>
+            <h3 style={{ whiteSpace: "normal", textWrap: "balance" }}>Let Tracer check for price drops.</h3>
             <p>Get an alert showing the old price, the new price and how much you’d save.</p>
           </div>
           <div className="landing-b-feature-visual landing-b-drop-visual" aria-label="Tracer price-drop notification example">
