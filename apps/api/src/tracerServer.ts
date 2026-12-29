@@ -1,3 +1,4 @@
+import { memoryGrowthStore, registerGrowth } from "./growth";
 import cors from "@fastify/cors";
 import Fastify, {
   type FastifyInstance,
@@ -88,6 +89,9 @@ export async function createTracerServer(
     maxAttempts: 1, requestTimeoutMs: 6_000,
   });
   const app = Fastify({
+    logController: new Fastify.LogController({
+      disableRequestLogging: request => /^\/api\/(?:ops\/)?growth(?:[/?]|$)/.test(request.url),
+    }),
     trustProxy: process.env.NODE_ENV === "production",
     logger:
       process.env.NODE_ENV === "test"
@@ -97,6 +101,9 @@ export async function createTracerServer(
           },
   });
 
+  app.addHook("onRequest", async (request, reply) => {
+    if (/^\/api\/(?:ops\/)?growth(?:[/?]|$)/.test(request.url)) reply.header("cache-control", "private, no-store");
+  });
   await app.register(cors, {
     origin: [/^chrome-extension:\/\//, /^http:\/\/localhost:\d+$/],
   });
@@ -121,6 +128,9 @@ export async function createTracerServer(
     app.log.error(error);
     return reply.code(500).send({ error: "internal_server_error" });
   });
+
+  const growth = repository instanceof PostgresTracerRepository ? repository.growth : memoryGrowthStore();
+  registerGrowth(app, growth, config);
 
   app.get("/health", async () => {
     if (repository instanceof PostgresTracerRepository) {

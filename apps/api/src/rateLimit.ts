@@ -21,6 +21,9 @@ export function registerApiRateLimit(app: FastifyInstance): void {
 
     const path = request.url.split("?", 1)[0] ?? "";
     const limits: Array<[string, number, number]> = [[`all:${request.ip}`, 120, 60_000]];
+    if (request.method === "POST" && path === "/api/growth") {
+      limits.push([`growth:${request.ip}`, 30, 600_000]);
+    }
     if (request.method === "POST" && path.endsWith("/check-price")) {
       limits.push([`price:${request.ip}`, 8, 600_000]);
     }

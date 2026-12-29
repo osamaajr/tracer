@@ -3,6 +3,7 @@ export interface ApiConfig {
   dataFile: string;
   databaseUrl?: string;
   cronSecret?: string;
+  monitorToken?: string;
   devUserId: string;
   enableDevAuth: boolean;
   enableDevEndpoints: boolean;
@@ -16,6 +17,7 @@ export function loadConfig(environment: NodeJS.ProcessEnv = process.env): ApiCon
     dataFile: environment.TRACER_DATA_FILE ?? ".tracer-data/dev-store.json",
     ...(environment.DATABASE_URL ? { databaseUrl: environment.DATABASE_URL } : {}),
     ...(environment.CRON_SECRET ? { cronSecret: environment.CRON_SECRET } : {}),
+    ...(environment.TRACER_MONITOR_TOKEN ? { monitorToken: environment.TRACER_MONITOR_TOKEN } : {}),
     devUserId: environment.TRACER_DEV_USER_ID ?? "dev-user-tracer",
     enableDevAuth: nodeEnv !== "production" && !environment.VERCEL,
     enableDevEndpoints: nodeEnv !== "production" && !environment.VERCEL,

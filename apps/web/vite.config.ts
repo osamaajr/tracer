@@ -1,6 +1,6 @@
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 const devPagesRoot = resolve(import.meta.dirname, "dev-pages");
@@ -26,6 +26,13 @@ function tracerDevPages() {
           return;
         }
 
+        // Public directory index files need explicit paths in Vite development.
+        if (/^\/(compare|ar)\/?$/.test(pathname)) {
+          const search = new URL(request.url ?? "/", "http://localhost").search;
+          request.url = pathname.replace(/\/?$/, "/index.html") + search;
+          next();
+          return;
+        }
         let relativePath: string | null = null;
         if (pathname === "/extension-states" || pathname === "/extension-states/") {
           relativePath = "extension-states/index.html";
@@ -60,20 +67,30 @@ function tracerDevPages() {
   };
 }
 
-function tracerMarketingPages() {
+function tracerMarketingPages(): Plugin {
+  let moduleId: string;
   return {
     name: "tracer-marketing-pages",
     apply: "build" as const,
-    closeBundle() {
+    buildStart() {
+      moduleId = this.emitFile({ type: "chunk", id: resolve(import.meta.dirname, "src/guide.ts") });
+    },
+    generateBundle() {
       // Keep the extension's dev fixtures out of production while publishing
       // only these reviewed, crawlable marketing files.
       const publicRoot = resolve(import.meta.dirname, "public");
-      const outputRoot = resolve(import.meta.dirname, "dist");
+      const guideScript = "/" + this.getFileName(moduleId);
       for (const path of [
         "guides/save-products-from-different-shops.html",
         "guides/carted-alternative-chrome.html",
         "guides/google-universal-cart-uk.html",
+        "guides/compare-headphone-prices.html",
+        "compare/index.html",
+        "ar/index.html",
+        "guides/compare.css",
         "guides/guide.css",
+        "assets/landing-b/Montserrat.ttf",
+        "assets/landing-b/OFL.txt",
         "guides/tracer-wordmark.webp",
         "guides/tracer-serif.woff2",
         "guides/tracer-sky.webp",
@@ -81,9 +98,11 @@ function tracerMarketingPages() {
         "robots.txt",
         "sitemap.xml",
       ]) {
-        const destination = resolve(outputRoot, path);
-        mkdirSync(resolve(destination, ".."), { recursive: true });
-        copyFileSync(resolve(publicRoot, path), destination);
+        const file = readFileSync(resolve(publicRoot, path));
+        const source = path.endsWith(".html")
+          ? file.toString("utf8").replace("/src/guide.ts", guideScript)
+          : file;
+        this.emitFile({ type: "asset", fileName: path, source });
       }
     },
   };
@@ -99,7 +118,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: "http://localhost:4000",
+        target: "http://127.0.0.1:4000",
         changeOrigin: true,
       },
     },

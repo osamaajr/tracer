@@ -2,95 +2,38 @@ import "./landing-b.css";
 import tracerDemoVideo from "./assets/demo/tracer-demo.mp4";
 import tracerDemoPoster from "./assets/demo/tracer-demo-poster.webp";
 import landingWordmark from "./assets/landing-b/tracer-wordmark-outline-transparent.webp";
-import productHeadphones from "./assets/product-headphones.webp?inline";
-import productDeskLamp from "./assets/products/desk-lamp.webp?inline";
-import productDaypack from "./assets/products/daypack.webp?inline";
-import productEspressoMachine from "./assets/products/espresso-machine.webp?inline";
-import productRunningTrainers from "./assets/products/running-trainers.webp?inline";
+import productHeadphones from "./assets/product-headphones.webp";
+import productDeskLamp from "./assets/products/desk-lamp.webp";
+import productDaypack from "./assets/products/daypack.webp";
+import productEspressoMachine from "./assets/products/espresso-machine.webp";
+import productRunningTrainers from "./assets/products/running-trainers.webp";
 import tracerLogo from "./assets/tracer-logo.png";
 import tracerWordmark from "./assets/tracer-wordmark.png";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { initializeScrollReveal } from "./scroll-reveal";
 import {
   ArrowDown,
   ArrowRight,
   Bookmark,
+  Folder,
   ChevronRight,
   CheckCircle2,
-  Folder,
+  ExternalLink,
   Globe2,
   MoreHorizontal,
-  ExternalLink,
-  ShieldCheck,
-  X,
 } from "lucide-react";
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
-const demoUserId = "dev-user-tracer";
-const chromeWebStoreUrl = "https://chromewebstore.google.com/detail/tracer/dhefgfndmihnonnclclmmjmgnhidgokm";
+import { campaign, copyDesktopLink, internalLink, recordInstallClick, storeLink } from "./acquisition";
 
-function getCampaignSource() {
-  return /^\/from\/([a-z0-9-]+)$/.exec(window.location.pathname)?.[1] ?? "direct";
+const source = campaign(new URL(location.href));
+const storeUrl = storeLink(source);
+
+function withCampaign(path: string) {
+  return internalLink(path, source);
 }
 
-function getTrackedStoreUrl() {
-  const url = new URL(chromeWebStoreUrl);
-  url.searchParams.set("utm_source", "tracercart");
-  url.searchParams.set("utm_medium", "website");
-  url.searchParams.set("utm_campaign", getCampaignSource());
-  return url.toString();
-}
-
-function recordInstallClick() {
-  // Vercel's free pageview analytics records client-side route changes. Keep
-  // campaign source in the path so a Store click is visible without a paid
-  // custom-event plan or any personal data.
-  window.history.pushState({}, "", `/install-click/${getCampaignSource()}`);
-}
-
-interface DashboardPurchase {
-  id: string;
-  retailerId: string;
-  retailerName?: string;
-  storeHost?: string;
-  productName: string;
-  productUrl?: string;
-  imageUrl?: string;
-  pricePaidDisplay: string;
-  orderTotalPaidDisplay?: string | null;
-  currentPriceDisplay: string | null;
-  purchasedAt: string;
-  protectionStatus: string;
-  lastCheckedAt: string | null;
-  captureMethod?: string;
-  captureConfidence?: string;
-  recentActivity?: DashboardActivityEvent[];
-}
-
-interface DashboardActivityEvent {
-  id: string;
-  type: string;
-  title: string;
-  description: string;
-  occurredAt: string;
-}
-
-interface DashboardOpportunity {
-  id: string;
-  purchaseId: string;
-  title: string;
-  potentialSavingDisplay: string;
-  originalPriceDisplay: string;
-  currentPriceDisplay: string;
-  claimBy: string;
-  claimUrl: string;
-  guidance: string;
-  status: string;
-}
-
-interface DashboardData {
-  purchases: DashboardPurchase[];
-  opportunities: DashboardOpportunity[];
+function trackStoreClick() {
+  recordInstallClick(source);
 }
 
 export function App() {
@@ -124,8 +67,6 @@ function LandingPageB() {
 
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (reducedMotion.matches) return;
-
     let frame = 0;
     let previousShift: number | undefined;
     const updateSky = () => {
@@ -140,9 +81,22 @@ function LandingPageB() {
       if (!frame) frame = window.requestAnimationFrame(updateSky);
     };
 
-    updateSky();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const updateMotion = () => {
+      if (reducedMotion.matches) {
+        window.removeEventListener("scroll", onScroll);
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+        previousShift = undefined;
+        skyRef.current?.style.removeProperty("--landing-b-sky-shift");
+      } else {
+        updateSky();
+        window.addEventListener("scroll", onScroll, { passive: true });
+      }
+    };
+    updateMotion();
+    reducedMotion.addEventListener("change", updateMotion);
     return () => {
+      reducedMotion.removeEventListener("change", updateMotion);
       window.removeEventListener("scroll", onScroll);
       window.cancelAnimationFrame(frame);
     };
@@ -167,16 +121,26 @@ function HeroSectionB() {
   return (
     <section className="hero landing-b-hero" id="install">
       <div className="hero-copy">
-        <h1>One list for everything you might buy.</h1>
+        <h1>Stop checking if it’s on sale.</h1>
         <p className="hero-text">
-          Save products from different shops as you browse. Tracer keeps them together and alerts you when a price drops.
+          Keep products from different shops in one wishlist. Turn on price alerts and Tracer can tell you when a saved item costs less.
         </p>
-        <a className="primary-button hero-cta" href={getTrackedStoreUrl()} target="_blank" rel="noopener noreferrer" onClick={recordInstallClick}>
+        <a className="primary-button hero-cta" href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={trackStoreClick}>
           <ChromeMark />
-          Add to Chrome - It's free
+          Add to Chrome — free
         </a>
+        <div className="hero-tools">
+          <span>Desktop Chrome · No Tracer account needed</span>
+          <button className="desktop-link" type="button" aria-live="polite" onClick={event => void copyDesktopLink(event.currentTarget, source)}>
+            Copy link for desktop
+          </button>
+          <div>
+            <a href={withCampaign("/compare/")}>Compare prices with delivery</a>
+            <a href={withCampaign("/ar/")} lang="ar" hrefLang="ar">العربية</a>
+          </div>
+        </div>
       </div>
-      <div className="hero-stage landing-b-hero-stage" aria-label="Tracer saved items preview">
+      <div className="hero-stage landing-b-hero-stage" aria-label="Example watchlist and price alert">
         <HeroMonitoringVisual />
       </div>
     </section>
@@ -290,33 +254,51 @@ function LandingBValueStatement() {
 
   useEffect(() => {
     const video = demoVideoRef.current;
-    if (!video) return;
+    if (!video || !("IntersectionObserver" in window)) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let manuallyPaused = false;
     let inView = false;
+    const onPause = () => {
+      if (inView && !document.hidden && !motion.matches && !video.ended) manuallyPaused = true;
+    };
+    const onPlay = () => { manuallyPaused = false; };
     const updatePlayback = () => {
-      if (inView && !document.hidden && !video.ended) {
+      if (inView && !document.hidden) {
+        if (motion.matches || manuallyPaused || video.ended || !video.paused) return;
         // Keep controls available if the browser declines muted inline autoplay.
         void video.play().catch(() => undefined);
       } else {
         video.pause();
       }
     };
+    const onMotionChange = () => {
+      if (motion.matches) video.pause();
+      else updatePlayback();
+    };
     // Buffer before the player arrives, without downloading it at startup.
     const preloadObserver = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
-      video.preload = "auto";
-      video.load();
+      if (!motion.matches && video.paused && video.readyState === 0) {
+        video.preload = "auto";
+      }
       preloadObserver.disconnect();
     }, { rootMargin: "450px 0px" });
     const playbackObserver = new IntersectionObserver(([entry]) => {
       inView = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.25);
       updatePlayback();
     }, { rootMargin: "-100px 0px 0px", threshold: [0, 0.25] });
+    motion.addEventListener("change", onMotionChange);
+    video.addEventListener("pause", onPause);
+    video.addEventListener("play", onPlay);
     preloadObserver.observe(video);
     playbackObserver.observe(video);
     document.addEventListener("visibilitychange", updatePlayback);
     return () => {
       preloadObserver.disconnect();
       playbackObserver.disconnect();
+      motion.removeEventListener("change", onMotionChange);
+      video.removeEventListener("pause", onPause);
+      video.removeEventListener("play", onPlay);
       document.removeEventListener("visibilitychange", updatePlayback);
       video.pause();
     };
@@ -325,7 +307,7 @@ function LandingBValueStatement() {
   return (
     <section className="landing-b-value">
       <h2>No more scattered wishlists, bookmarks, or tabs.</h2>
-      <p className="landing-b-watchlist-note">Save products from shopping pages into one list. Come back when you’re ready, or let Tracer check for price drops.</p>
+      <p className="landing-b-watchlist-note">Save the exact listings you’re comparing. Turn on background checks for supported products and get price alerts when Chrome syncs. Some shops block checks.</p>
       <div className="landing-b-video" role="region" aria-label="Tracer product demo">
         <video
           ref={demoVideoRef}
@@ -388,7 +370,7 @@ function LandingBFeatures() {
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
             <h3 style={{ whiteSpace: "normal", textWrap: "balance" }}>Let Tracer check for price drops.</h3>
-            <p>Get an alert showing the old price, the new price and how much you’d save.</p>
+            <p>See what changed from the last verified price. Open the shop to check the current price and delivery cost.</p>
           </div>
           <div className="landing-b-feature-visual landing-b-drop-visual" aria-label="Tracer price-drop notification example">
             <div className="landing-b-feature-alert">
@@ -452,6 +434,10 @@ function LandingBFeatures() {
           </div>
         </article>
       </div>
+      <div className="landing-after">
+        <h3>Already bought it?</h3>
+        <p>Choose to keep watching on a supported order confirmation page. If the price falls, check the shop’s policy. Tracer does not submit claims or guarantee refunds.</p>
+      </div>
     </section>
   );
 }
@@ -480,9 +466,9 @@ function LandingHeader({ homeHref = "/" }: { homeHref?: string }) {
   return (
     <div className="landing-header-space">
       <header className="site-header landing-header" data-floating={floating}>
-        <a className="brand" href={homeHref} aria-label="Tracer home">
+        <a className="brand" href={withCampaign(homeHref)} aria-label="Tracer home">
         </a>
-        <a className="header-cta" href={getTrackedStoreUrl()} target="_blank" rel="noopener noreferrer" onClick={recordInstallClick}>
+        <a className="header-cta" href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={trackStoreClick}>
           <ChromeMark />
           Add to Chrome
           <ArrowRight aria-hidden="true" size={16} />
@@ -505,7 +491,7 @@ function Footer({ landingB = false }: { landingB?: boolean }) {
     <footer className="site-footer" id="faq">
       <div className="footer-clouds" aria-hidden="true"><span /><span /></div>
       <div className="footer-row">
-        <a className="brand" href="/" aria-label="Tracer home">
+        <a className="brand" href={withCampaign("/")} aria-label="Tracer home">
           {!landingB && <>
             <img className="brand-logo" src={tracerLogo} alt="" width={874} height={755} />
             <img className="brand-wordmark" src={tracerWordmark} alt="Tracer" width={1126} height={283} />
@@ -515,14 +501,17 @@ function Footer({ landingB = false }: { landingB?: boolean }) {
           <details className="footer-guide-menu">
             <summary>Guides <span className="footer-guide-chevron" aria-hidden="true" /></summary>
             <div className="footer-guide-submenu">
-              <a href="/guides/save-products-from-different-shops.html">Save across shops</a>
-              <a href="/guides/google-universal-cart-uk.html">Universal Cart in the UK</a>
-              <a href="/guides/carted-alternative-chrome.html">Carted alternative</a>
+              <a href={withCampaign("/compare/")}>Compare delivered prices</a>
+              <a href={withCampaign("/guides/compare-headphone-prices.html")}>Compare headphones</a>
+              <a href={withCampaign("/guides/save-products-from-different-shops.html")}>Save across shops</a>
+              <a href={withCampaign("/guides/google-universal-cart-uk.html")}>Universal Cart in the UK</a>
+              <a href={withCampaign("/guides/carted-alternative-chrome.html")}>Carted alternative</a>
             </div>
           </details>
-          <a href="/contact">Contact</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/terms">Terms</a>
+          <a href={withCampaign("/ar/")} lang="ar" hrefLang="ar">العربية</a>
+          <a href={withCampaign("/contact")}>Contact</a>
+          <a href={withCampaign("/privacy")}>Privacy</a>
+          <a href={withCampaign("/terms")}>Terms</a>
         </nav>
       </div>
       <p className="footer-copyright">© 2026 Tracer. All rights reserved.</p>
@@ -590,7 +579,7 @@ function PrivacyPage() {
     <SitePage title="Privacy Policy" description="How Tracer handles product, purchase, and settings data." background="plain">
       <article className="policy-document">
         <PolicySection title="About this policy">
-          <p>Last updated 12 December 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
+          <p>Last updated 28 December 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
           <p>Where data-protection law applies, we act as the controller for the personal data described here. This policy reflects the current product and will be updated if that changes.</p>
         </PolicySection>
 
@@ -606,8 +595,17 @@ function PrivacyPage() {
 
         <PolicySection title="What is sent to the API">
           <p>When you choose to protect a purchase, the extension sends the captured purchase and product information needed to create and monitor that protection. New purchase detections are matched against your existing protections on your device. If a purchase you already protected exposes a corrected final order total, that total may be sent to update its existing record. Order-page query strings and fragments are removed before upload because they may contain access tokens. The API stores purchase records, product details, price observations, monitoring preferences, opportunities, and activity events so Tracer can show protected items and notify you about relevant price changes.</p>
-          <p>API requests include a random installation token that authenticates access to your protected purchases. The token stays in trusted extension storage; the API derives a pseudonymous identifier from it. Hosting and API logs may include your IP address, request path, time, response status, and diagnostic information used to operate and secure the service. Tracer does not request your precise location.</p>
-          <p>To check saved products while Chrome is closed, the extension sends the API a watchlist containing each saved item’s name, retailer, public product URL, save time, original price when available, and optional product identifiers, along with whether monitoring is enabled. The API stores these details under your pseudonymous identifier and checks public product pages from its server. It stores the latest verified price, availability, check time, and monitoring status. The extension retrieves those results when it next syncs and can notify you of a price drop while Chrome is running. Price checks do not open product tabs on your device. Some retailers may block automated checks, in which case the last verified price is kept.</p>
+          <p>Requests for watchlists and protected purchases include a random installation token that authenticates access to your protected purchases. The token stays in trusted extension storage; the API derives a pseudonymous identifier from it. Hosting and API logs may include your IP address, request path, time, response status, and diagnostic information used to operate and secure the service. Tracer does not request your precise location.</p>
+          <p>If you opt in to background checks for saved items, the extension sends the API a watchlist containing each saved item’s name, retailer, public product URL, save time, original price when available, and optional product identifiers, along with whether monitoring is enabled. The API stores these details under your pseudonymous identifier and checks public product pages from its server. It stores the latest verified price, availability, check time, and monitoring status. The extension retrieves those results when it next syncs and can notify you of a price drop while Chrome is running. Price checks do not open product tabs on your device. Some retailers may block automated checks, in which case the last verified price is kept.</p>
+        </PolicySection>
+
+        <PolicySection title="Optional usage reports">
+          <p>You can opt in separately to help us understand how people use Tracer. Each report contains the extension version, installation week (starting Monday in UTC) and one milestone. These milestones are joining the measurement programme, saving a first or second product, getting a verified price check and returning on days two to seven.</p>
+          <p>Reports contain no persistent identifier, product details, browsing history or order data. Tracer keeps aggregate counts for 26 installation weeks. Older groups are cleared at the next write. These totals cannot be linked back to an individual for removal. Your IP address may be processed briefly to limit requests, and hosting logs may include connection details as described above. Disabling reports stops future submissions. Local milestone flags and dismissed prompts remain on your device until you uninstall the extension.</p>
+        </PolicySection>
+
+        <PolicySection title="Website and comparison calculator">
+          <p>We use Vercel Web Analytics to count page visits and clicks through to the Chrome Web Store. Public campaign labels can travel with links between pages and to the Store, where Google supplies aggregate reports on visits and installations. The calculator works on your device. We do not send the amounts or budget you enter to Tracer or to analytics providers.</p>
         </PolicySection>
 
         <PolicySection title="How we use information">
@@ -638,7 +636,7 @@ function PrivacyPage() {
         </PolicySection>
 
         <PolicySection title="Retention and deletion">
-          <p>Local saved-item and settings data remains until you remove it, clear it through the extension, uninstall the extension, or it is overwritten by Chrome. Removing a saved item removes its server watch on the next successful sync. If the extension stops syncing, saved watches stop being checked after 30 days and are deleted after 45 days. Protected-purchase records, observations, and related activity remain in the API while needed to provide monitoring and maintain service records. Deleting a protected purchase removes it and its related opportunities and activity, subject to backups, security records, legal obligations, and technical limits.</p>
+          <p>Local saved-item and settings data remains until you remove it, clear it through the extension, uninstall the extension, or it is overwritten by Chrome. Removing a saved item removes its server watch on the next successful sync. Turning off saved-item checks requests removal of server watches when the device can reach the API. Protected purchases are managed separately. If the extension stops syncing, saved watches stop being checked after 30 days and are deleted after 45 days. Protected-purchase records, observations, and related activity remain in the API while needed to provide monitoring and maintain service records. Deleting a protected purchase removes it and its related opportunities and activity, subject to backups, security records, legal obligations, and technical limits.</p>
           <p>Server logs and operational records are kept only as long as reasonably necessary for security, reliability, and legal purposes.</p>
         </PolicySection>
 
@@ -728,311 +726,4 @@ function PolicySection({
       <div>{children}</div>
     </section>
   );
-}
-
-function _Dashboard() {
-  const [dashboard, setDashboard] = useState<DashboardData>({ purchases: [], opportunities: [] });
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "offline">("idle");
-  const [selectedPurchaseId, setSelectedPurchaseId] = useState<string | null>(null);
-  const displayName = getDashboardDisplayName();
-
-  const fetchDashboard = useCallback(async () => {
-    setStatus("loading");
-
-    try {
-      const response = await fetch(`${apiBaseUrl}/api/dashboard`, { headers: { "x-tracer-user-id": demoUserId } });
-      if (!response.ok) {
-        throw new Error("Dashboard API unavailable");
-      }
-      const nextDashboard = (await response.json()) as DashboardData;
-      setDashboard(nextDashboard);
-      setStatus("ready");
-    } catch {
-      setDashboard({ purchases: [], opportunities: [] });
-      setStatus("offline");
-    }
-  }, []);
-
-  useEffect(() => { void fetchDashboard(); }, [fetchDashboard]);
-
-  const activeOpportunities = useMemo(
-    () => dashboard.opportunities.filter((opportunity) => isActionableOpportunityStatus(opportunity.status)),
-    [dashboard.opportunities],
-  );
-  const purchasesByAlert = useMemo(() => {
-    const alertMap = new Map<string, DashboardOpportunity[]>();
-    activeOpportunities.forEach((opportunity) => {
-      const current = alertMap.get(opportunity.purchaseId) ?? [];
-      current.push(opportunity);
-      alertMap.set(opportunity.purchaseId, current);
-    });
-    return alertMap;
-  }, [activeOpportunities]);
-  const visiblePurchases = useMemo(() => {
-    return [...dashboard.purchases].sort((left, right) => {
-      return new Date(right.purchasedAt).getTime() - new Date(left.purchasedAt).getTime();
-    });
-  }, [dashboard.purchases]);
-  const selectedPurchase = useMemo(() => {
-    return dashboard.purchases.find((purchase) => purchase.id === selectedPurchaseId) ?? null;
-  }, [dashboard.purchases, selectedPurchaseId]);
-
-  return (
-    <main className="dashboard-shell">
-      <header className="dashboard-logo-row">
-        <a className="brand" href="/" aria-label="Tracer home">
-          <img className="brand-logo" src={tracerLogo} alt="" width={874} height={755} />
-          <img className="brand-wordmark" src={tracerWordmark} alt="Tracer" width={1126} height={283} />
-        </a>
-      </header>
-
-      <section className="dashboard-hero">
-        <div>
-          <h1>Good morning, {firstName(displayName)}</h1>
-          <p>Your protected purchases, all in one place.</p>
-        </div>
-        <span className="sr-only" aria-live="polite">{statusLabel(status)}</span>
-      </section>
-
-      <section className="dashboard-workspace" aria-label="Protected purchases dashboard">
-        <div className="purchases-heading">
-          <div>
-            <h2>Your purchases</h2>
-            <span>{dashboard.purchases.length} protected</span>
-          </div>
-          <span className="sort-copy">Newest first</span>
-        </div>
-
-        <div className="purchase-list">
-          {visiblePurchases.map((purchase) => (
-            <PurchaseRow
-              key={purchase.id}
-              purchase={purchase}
-              alerts={purchasesByAlert.get(purchase.id) ?? []}
-              selected={selectedPurchase?.id === purchase.id}
-              onSelect={() => setSelectedPurchaseId(purchase.id)}
-            />
-          ))}
-        </div>
-
-        <section className="dashboard-rest-card" aria-label="Monitoring status">
-          <LeafIcon />
-          <div>
-            <h3>You're all set</h3>
-            <p>We're monitoring {dashboard.purchases.length} purchases for price drops.</p>
-          </div>
-          <p>Sit back and we'll keep an eye on the prices for you.</p>
-        </section>
-      </section>
-
-      <div className="drawer-overlay" data-open={Boolean(selectedPurchase)} onClick={() => setSelectedPurchaseId(null)} />
-      <PurchaseDetailDrawer
-        purchase={selectedPurchase}
-        onClose={() => setSelectedPurchaseId(null)}
-      />
-    </main>
-  );
-}
-
-function PurchaseRow({
-  purchase,
-  alerts,
-  selected,
-  onSelect,
-}: {
-  purchase: DashboardPurchase;
-  alerts: DashboardOpportunity[];
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const primaryAlert = alerts[0];
-
-  return (
-    <button className="purchase-row" data-selected={selected} type="button" onClick={onSelect}>
-      <span className="purchase-main">
-        <strong>{purchase.productName}</strong>
-        <small>{retailerName(purchase)}</small>
-      </span>
-      <span className="purchase-date">
-        <small>Purchased</small>
-        {formatDate(purchase.purchasedAt)}
-      </span>
-      <StatusPill purchase={purchase} alert={primaryAlert} />
-      <ChevronRight className="row-chevron" aria-hidden="true" size={22} />
-    </button>
-  );
-}
-
-function StatusPill({ purchase, alert }: { purchase: DashboardPurchase; alert?: DashboardOpportunity | undefined }) {
-  if (alert) {
-    return (
-      <span className="purchase-status alert">
-        <i />
-        <span>
-          <strong>Price drop</strong>
-          <small>{alert.potentialSavingDisplay} less {savingPercent(alert)}</small>
-        </span>
-      </span>
-    );
-  }
-
-  if (!purchase.currentPriceDisplay) {
-    return <span className="purchase-status neutral"><i />Watching</span>;
-  }
-
-  return <span className="purchase-status neutral"><i />No change</span>;
-}
-
-function PurchaseDetailDrawer({
-  purchase,
-  onClose,
-}: {
-  purchase: DashboardPurchase | null;
-  onClose: () => void;
-}) {
-  return (
-    <aside className="purchase-drawer" data-open={Boolean(purchase)} aria-hidden={!purchase} aria-label={purchase ? `${purchase.productName} details` : "Purchase details"}>
-      {purchase ? (
-        <>
-          <button className="drawer-close" type="button" aria-label="Close purchase details" onClick={onClose}>
-            <X aria-hidden="true" size={25} />
-          </button>
-
-          <section className="drawer-product-head">
-            <div>
-              <h2>{purchase.productName}</h2>
-              <p>{retailerName(purchase)}</p>
-              <span className="monitoring-inline"><i />Monitoring active</span>
-            </div>
-          </section>
-
-          <dl className="drawer-values">
-            <div><dt>Purchase date</dt><dd>{formatDate(purchase.purchasedAt)}</dd></div>
-            <div><dt>{purchase.orderTotalPaidDisplay ? "Order total paid" : "Item price"}</dt><dd>{purchase.orderTotalPaidDisplay ?? purchase.pricePaidDisplay}</dd></div>
-            <div><dt>Current item price</dt><dd>{purchase.currentPriceDisplay ?? "Not checked yet"}</dd></div>
-          </dl>
-
-          <section className="protection-summary">
-            <ShieldCheck aria-hidden="true" size={42} />
-            <div>
-              <h3>Protected for {protectionDays(purchase)} days</h3>
-              <p>Eligible for price protection until {formatDate(protectionUntil(purchase))}.</p>
-            </div>
-          </section>
-
-          <section className="activity-section">
-            <h3>Recent activity</h3>
-            {purchase.recentActivity && purchase.recentActivity.length > 0 ? (
-              <ol className="activity-timeline">
-                {purchase.recentActivity.map((activity, index) => (
-                  <li key={activity.id} data-current={index === 0}>
-                    <time>{formatActivityTime(activity.occurredAt)}</time>
-                    <div>
-                      <h4>{activity.title}</h4>
-                      <p>{activity.description}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="activity-empty">
-                <h4>No checks yet</h4>
-                <p>Activity will appear here after the next monitoring run.</p>
-              </div>
-            )}
-          </section>
-        </>
-      ) : null}
-    </aside>
-  );
-}
-
-function LeafIcon() {
-  return (
-    <span className="leaf-icon" aria-hidden="true">
-      <svg viewBox="0 0 28 28">
-        <path d="M22.8 4.8C13 5.6 6.2 11.1 6.2 20.6c7.4.2 14.7-4.7 16.6-15.8Z" fill="none" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M5.2 23.4c4.8-6.2 9.1-9.8 14.4-12.8" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-      </svg>
-    </span>
-  );
-}
-
-function formatActivityTime(value: string): string {
-  const date = new Date(value);
-  const now = new Date();
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  if (date.toDateString() === now.toDateString()) {
-    return `Today, ${date.toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    })}`;
-  }
-
-  return formatDate(value);
-}
-
-function protectionDays(purchase: DashboardPurchase): number {
-  const purchasedAt = new Date(purchase.purchasedAt).getTime();
-  const until = protectionUntil(purchase).getTime();
-  return Math.max(1, Math.round((until - purchasedAt) / 86_400_000));
-}
-
-function protectionUntil(purchase: DashboardPurchase): Date {
-  const date = new Date(purchase.purchasedAt);
-  date.setDate(date.getDate() + 60);
-  return date;
-}
-
-function statusLabel(status: "idle" | "loading" | "ready" | "offline"): string {
-  if (status === "loading") return "Loading";
-  if (status === "ready") return "Local data";
-  if (status === "offline") return "Preview data";
-  return "Local";
-}
-
-function retailerName(purchase: DashboardPurchase): string {
-  return purchase.retailerName ?? (purchase.retailerId === "john-lewis" ? "John Lewis" : purchase.retailerId);
-}
-
-function isActionableOpportunityStatus(status: string): boolean {
-  return status === "open" || status === "viewed";
-}
-
-function formatDate(value: string | Date): string {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
-}
-
-function getDashboardDisplayName(): string {
-  const params = new URLSearchParams(window.location.search);
-  const nameFromUrl = params.get("name")?.trim();
-  if (nameFromUrl) {
-    window.localStorage.setItem("tracerDisplayName", nameFromUrl);
-    return nameFromUrl;
-  }
-
-  return window.localStorage.getItem("tracerDisplayName") ?? "Osama";
-}
-
-function firstName(value: string): string {
-  return value.trim().split(/\s+/)[0] ?? value;
-}
-
-function moneyToNumber(value: string): number | null {
-  const numeric = Number(value.replace(/[^\d.]/g, ""));
-  return Number.isFinite(numeric) ? numeric : null;
-}
-
-function savingPercent(opportunity: DashboardOpportunity): string {
-  const original = moneyToNumber(opportunity.originalPriceDisplay);
-  const saving = moneyToNumber(opportunity.potentialSavingDisplay);
-  if (!original || !saving) {
-    return "";
-  }
-
-  return `(${Math.round((saving / original) * 100)}%)`;
 }

@@ -12,9 +12,9 @@
     <meta property="og:type" content="article" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png" />
     <link rel="stylesheet" href="./guide.css?v=20261024-footer" />
-    <script defer src="/_vercel/insights/script.js"></script>
+    <script type="module" src="/src/guide.ts"></script>
   </head>
-  <body>
+  <body data-campaign="guide-carted-alternative">
     <div class="guide-header-space">
       <header class="guide-header">
         <a class="guide-brand" href="/" aria-label="Tracer home"><img src="./tracer-wordmark.webp" alt="Tracer" width="594" height="195" /></a>
@@ -68,6 +68,8 @@
           <details class="guide-footer-menu">
             <summary>Guides <span class="guide-footer-chevron" aria-hidden="true"></span></summary>
             <div class="guide-footer-submenu">
+              <a href="/compare/">Compare delivered prices</a>
+              <a href="/guides/compare-headphone-prices.html">Compare headphones</a>
               <a href="/guides/save-products-from-different-shops.html">Save across shops</a>
               <a href="/guides/google-universal-cart-uk.html">Universal Cart in the UK</a>
               <a href="/guides/carted-alternative-chrome.html">Carted alternative</a>
@@ -81,10 +83,5 @@
       <p class="guide-copyright">© 2026 Tracer. All rights reserved.</p>
       <div class="guide-footer-giant" aria-hidden="true">Tracer</div>
     </footer>
-    <script>
-      document.getElementById('install').addEventListener('click', function () {
-        history.pushState({}, '', '/install-click/guide-carted-alternative');
-      });
-    </script>
   </body>
 </html>

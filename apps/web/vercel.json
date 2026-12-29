@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    { "source": "/compare", "destination": "/compare/index.html" },
+    { "source": "/compare/", "destination": "/compare/index.html" },
+    { "source": "/ar", "destination": "/ar/index.html" },
+    { "source": "/ar/", "destination": "/ar/index.html" },
     {
       "source": "/(.*)",
       "destination": "/index.html"

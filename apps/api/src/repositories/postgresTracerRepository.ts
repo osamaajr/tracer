@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { postgresGrowthStore } from "./postgresGrowthStore";
 import { FileTracerRepository } from "./fileTracerRepository";
 import { clone, emptyStore, type StoreState } from "./fileStore";
 
@@ -8,12 +9,14 @@ import { clone, emptyStore, type StoreState } from "./fileStore";
  * extension requests when they arrive at the same time.
  */
 export class PostgresTracerRepository extends FileTracerRepository {
+  readonly growth;
   private readonly sql: ReturnType<typeof postgres>;
   private initialized: Promise<void> | null = null;
 
   constructor(databaseUrl: string) {
     super("");
     this.sql = postgres(databaseUrl, { max: 1, idle_timeout: 20, prepare: false });
+    this.growth = postgresGrowthStore(this.sql);
   }
 
   async close(): Promise<void> {

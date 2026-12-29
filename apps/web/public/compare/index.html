@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en-GB" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Compare prices including delivery | Tracer</title>
+    <meta name="description" content="Compare two offers after delivery charges, check your budget and see the price drop you need. Try the free calculator without installing anything." />
+    <link rel="canonical" href="https://www.tracercart.com/compare/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.tracercart.com/compare/" />
+    <meta property="og:title" content="Compare prices including delivery | Tracer" />
+    <meta property="og:description" content="Compare two offers after delivery charges, check your budget and see the price drop you need. Try the free calculator without installing anything." />
+    <link rel="icon" href="/guides/favicon.png" />
+    <link rel="stylesheet" href="/guides/guide.css" />
+    <link rel="stylesheet" href="/guides/compare.css" />
+    <script type="module" src="/src/guide.ts"></script>
+  </head>
+  <body data-campaign="compare-delivered">
+    <div class="guide-header-space">
+      <header class="guide-header">
+        <a class="guide-brand" href="/"><img src="/guides/tracer-wordmark.webp" alt="Tracer home" width="594" height="195" /></a>
+        <a class="guide-header-cta" href="#try-tracer">Get price alerts</a>
+      </header>
+    </div>
+    <main class="guide-main">
+      <header class="guide-intro">
+        <div class="top-links">
+          <span>Free calculator · No installation needed</span>
+          <a href="/ar/" lang="ar" hreflang="ar">العربية</a>
+        </div>
+        <h1>Which shop costs less after delivery?</h1>
+        <p class="guide-lead">Enter two offers for the same item. Add any unavoidable fees to delivery, then set a budget to see whether it’s worth waiting.</p>
+      </header>
+      <section id="comparison" aria-label="Delivered price calculator" hidden>
+        <div class="panel inputs">
+          <div class="money-head"><label for="currency">Currency for both offers</label><select id="currency" dir="ltr"><option selected value="GBP">GBP</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="SAR">SAR</option><option value="AED">AED</option><option value="EGP">EGP</option><option value="QAR">QAR</option></select></div>
+          <fieldset>
+              <legend>Shop A</legend>
+              <div class="offer">
+                <label>Item price<input id="price-a" dir="ltr" type="text" inputmode="decimal" value="89" autocomplete="off" aria-describedby="hint" /></label>
+                <label>Delivery<input id="delivery-a" dir="ltr" type="text" inputmode="decimal" value="6" autocomplete="off" aria-describedby="hint" /></label>
+              </div>
+            </fieldset>
+          <fieldset>
+              <legend>Shop B</legend>
+              <div class="offer">
+                <label>Item price<input id="price-b" dir="ltr" type="text" inputmode="decimal" value="92" autocomplete="off" aria-describedby="hint" /></label>
+                <label>Delivery<input id="delivery-b" dir="ltr" type="text" inputmode="decimal" value="0" autocomplete="off" aria-describedby="hint" /></label>
+              </div>
+            </fieldset>
+          <label>Your budget (optional)<input id="budget" dir="ltr" type="text" inputmode="decimal" value="85" autocomplete="off" aria-describedby="hint" /></label>
+          <div class="tools">
+            <span id="hint">Enter 0 for free delivery. No currency conversion.</span>
+            <button type="button">Reset example</button>
+          </div>
+        </div>
+        <div class="panel summary" role="status" aria-live="polite" aria-atomic="true">
+          <h2>Lowest delivered price</h2>
+          <bdi id="best"></bdi>
+          <p id="winner"></p>
+          <div class="tally"><span>Shop A delivered</span><bdi id="total-a"></bdi></div>
+          <div class="tally"><span>Shop B delivered</span><bdi id="total-b"></bdi></div>
+          <p id="room"></p>
+        </div>
+      </section>
+      <noscript>Turn on JavaScript to use the calculator. To compare manually, add delivery to each item price before subtracting your budget.</noscript>
+      <p class="note">For example, £89 plus £6 delivery comes to £95. At £92 delivered, the second offer saves £3. Check the model, condition and warranty match before deciding. The calculator runs in this page and your figures stay on your device.</p>
+      <section class="guide-try" id="try-tracer">
+        <h2>Waiting for a better price?</h2>
+        <div>
+          <p>Add Tracer to desktop Chrome, open the product at a supported shop and save it. Enable background checks for price drop alerts. Tracer watches the item price. Your budget and delivery charges stay in this calculator.</p>
+          <a class="guide-button" id="install" href="https://chromewebstore.google.com/detail/tracer/dhefgfndmihnonnclclmmjmgnhidgokm?utm_source=tracercart&amp;utm_medium=website&amp;utm_campaign=compare-delivered" target="_blank" rel="noopener noreferrer">Add to Chrome for free</a>
+          <p>On a phone? <button type="button" data-copy aria-live="polite" hidden>Copy the link for desktop</button></p>
+        </div>
+      </section>
+      <p class="note">Prices may be unavailable if a shop blocks checks. Confirm your total at checkout.</p>
+      <nav class="resource-links" aria-label="More resources">
+        <a href="/guides/compare-headphone-prices.html">Compare headphones</a>
+        <a href="/guides/save-products-from-different-shops.html">Save across shops</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/contact">Contact</a>
+        <a href="/terms">Terms</a>
+      </nav>
+    </main>
+  </body>
+</html>
