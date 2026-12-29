@@ -1,4 +1,6 @@
 import postgres from "postgres";
+import { DatabaseQuotaGuard } from "../databaseQuota";
+import type { GrowthStore } from "../growth";
 import { postgresGrowthStore } from "./postgresGrowthStore";
 import { FileTracerRepository } from "./fileTracerRepository";
 import { clone, emptyStore, type StoreState } from "./fileStore";
@@ -9,21 +11,66 @@ import { clone, emptyStore, type StoreState } from "./fileStore";
  * extension requests when they arrive at the same time.
  */
 export class PostgresTracerRepository extends FileTracerRepository {
-  readonly growth;
+  readonly growth: GrowthStore;
+  private readonly quota = new DatabaseQuotaGuard();
   private readonly sql: ReturnType<typeof postgres>;
   private initialized: Promise<void> | null = null;
 
   constructor(databaseUrl: string) {
     super("");
     this.sql = postgres(databaseUrl, { max: 1, idle_timeout: 20, prepare: false });
-    this.growth = postgresGrowthStore(this.sql);
+    const growth = postgresGrowthStore(this.sql);
+    this.growth = {
+      increment: m => this.quota.run(() => growth.increment(m)),
+      counts: () => this.quota.run(() => growth.counts()),
+    };
   }
 
   async close(): Promise<void> {
     await this.sql.end();
   }
 
-  protected override async read(): Promise<StoreState> {
+  // Validate the same required collections as decodeState without transferring
+  // every shopper's order history to the API for a health probe. This read
+  // performs no schema setup or writes, and supports the legacy JSON string.
+  async checkHealth(): Promise<void> {
+    await this.quota.run(async () => {
+      const rows = await this.sql<{ healthy: boolean }[]>`
+        SELECT jsonb_typeof(value -> 'products') = 'array'
+           AND jsonb_typeof(value -> 'purchases') = 'array'
+           AND jsonb_typeof(value -> 'observations') = 'array'
+           AND jsonb_typeof(value -> 'opportunities') = 'array'
+           AND jsonb_typeof(value -> 'activityEvents') = 'array'
+           AND jsonb_typeof(value -> 'monitoringPreferences') = 'array' AS healthy
+        FROM (
+          SELECT CASE WHEN jsonb_typeof(state) = 'string' THEN (state #>> '{}')::jsonb
+                      ELSE state END AS value
+          FROM tracer_state WHERE id = 1
+        ) AS stored
+      `;
+      if (!rows[0]?.healthy) throw new Error("Invalid Tracer database state");
+    });
+  }
+
+  // A dashboard or sync response consumes several projections of the exact
+  // same row. Keep the snapshot local to this one read-only request.
+  async snapshot() {
+    const state = await this.read();
+    const view = new class extends FileTracerRepository {
+      protected override async read() { return state; }
+      protected override async mutate<T>(): Promise<T> { throw new Error("Read-only snapshot"); }
+    }("");
+    return view as Pick<FileTracerRepository,
+      "listPurchasesForUser" | "getMonitoringPreference" | "listProductsByIds" |
+      "listOpportunitiesForUser" | "listLatestObservationsByProductIds" |
+      "listActivityEventsForPurchases" | "listPriceObservationsByProductIds">;
+  }
+
+  protected override read(): Promise<StoreState> {
+    return this.quota.run(() => this.readState());
+  }
+
+  private async readState(): Promise<StoreState> {
     await this.initialize();
     const rows = await this.sql<{ state: StoreState }[]>`
       SELECT state FROM tracer_state WHERE id = 1
@@ -31,7 +78,11 @@ export class PostgresTracerRepository extends FileTracerRepository {
     return decodeState(rows[0]?.state ?? emptyStore);
   }
 
-  protected override async mutate<T>(mutator: (state: StoreState) => T): Promise<T> {
+  protected override mutate<T>(mutator: (state: StoreState) => T): Promise<T> {
+    return this.quota.run(() => this.writeState(mutator));
+  }
+
+  private async writeState<T>(mutator: (state: StoreState) => T): Promise<T> {
     await this.initialize();
     const committed = await this.sql.begin(async (transaction) => {
       const rows = await transaction<{ state: StoreState }[]>`

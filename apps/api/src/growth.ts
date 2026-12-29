@@ -1,3 +1,4 @@
+import { exhaustedQuota, sendQuotaUnavailable } from "./databaseQuota";
 import { timingSafeEqual } from 'node:crypto';
 import type { ApiConfig } from './config';
 import type { FastifyInstance } from 'fastify';
@@ -84,7 +85,8 @@ export function registerGrowth(app: FastifyInstance, store: GrowthStore, config:
     try {
       await store.increment(result.data);
       return reply.code(204).send();
-    } catch {
+    } catch (error) {
+      if (exhaustedQuota(error)) return sendQuotaUnavailable(reply, error);
       return reply.code(503).send({ error: 'growth_unavailable' });
     }
   });
@@ -100,7 +102,8 @@ export function registerGrowth(app: FastifyInstance, store: GrowthStore, config:
     }
     try {
       return growthReport(await store.counts());
-    } catch {
+    } catch (error) {
+      if (exhaustedQuota(error)) return sendQuotaUnavailable(reply, error);
       return reply.code(503).send({ error: 'growth_unavailable' });
     }
   });

@@ -124,3 +124,23 @@ it("ships matching canonicals for all indexable HTML routes and explicit calcula
     }
   }
 });
+
+it("includes the local-save notice in guides and calculators without a browser status probe", async () => {
+  const { withAvailability } = await import("../src/availability");
+  const pages = ["index.html", "public/ar/index.html", "public/compare/index.html",
+    "public/guides/compare-headphone-prices.html", "public/guides/carted-alternative-chrome.html",
+    "public/guides/save-products-from-different-shops.html", "public/guides/google-universal-cart-uk.html"];
+  for (const file of pages) {
+    const html = load(file);
+    const paused = withAvailability(html, true);
+    expect(paused.match(/class="service-note"/g)).toHaveLength(1);
+    if (file === "public/ar/index.html") {
+      expect(paused).toContain("حفظ المنتجات على جهازك واستخدام الحاسبة");
+      expect(paused).toContain("حماية المشتريات غير متاحة مؤقتًا");
+    } else {
+      expect(paused).toContain("still save products on this device");
+      expect(paused).toContain("price checks, alerts and purchase protection are temporarily unavailable");
+    }
+    expect(withAvailability(html, false)).toBe(html);
+  }
+});

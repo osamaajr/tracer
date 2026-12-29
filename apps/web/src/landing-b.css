@@ -1828,3 +1828,15 @@
 @media (max-width: 760px), (pointer: coarse) {
   .desktop-link { display: block; }
 }
+
+.landing-shell-b .service-note {
+  width: min(900px, calc(100% - 40px));
+  margin: 16px auto 0;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: #fff6df;
+  color: #624214;
+  font: 500 .9rem/1.5 system-ui, sans-serif;
+  text-align: center;
+}
+.landing-shell-b .service-note + .hero.landing-b-hero { padding-top: 26px; }

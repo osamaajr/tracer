@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { withAvailability } from "./src/availability";
 
 const devPagesRoot = resolve(import.meta.dirname, "dev-pages");
 const devPageContentTypes: Record<string, string> = {
@@ -72,6 +73,9 @@ function tracerMarketingPages(): Plugin {
   return {
     name: "tracer-marketing-pages",
     apply: "build" as const,
+    transformIndexHtml(html) {
+      return withAvailability(html);
+    },
     buildStart() {
       moduleId = this.emitFile({ type: "chunk", id: resolve(import.meta.dirname, "src/guide.ts") });
     },
@@ -100,7 +104,7 @@ function tracerMarketingPages(): Plugin {
       ]) {
         const file = readFileSync(resolve(publicRoot, path));
         const source = path.endsWith(".html")
-          ? file.toString("utf8").replace("/src/guide.ts", guideScript)
+          ? withAvailability(file.toString("utf8")).replace("/src/guide.ts", guideScript)
           : file;
         this.emitFile({ type: "asset", fileName: path, source });
       }

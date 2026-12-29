@@ -1,8 +1,18 @@
 import { campaign, internalLink, storeLink, recordInstallClick, startAnalytics, copyDesktopLink } from "./acquisition";
 import { compare, minorUnits } from "./comparison";
+import { availabilityMessage, monitoringOutage } from "./availability";
 
 const arabic = document.documentElement.lang === "ar";
 const source = campaign(new URL(location.href), document.body.dataset.campaign);
+// Vite development serves public HTML directly. Production embeds the note.
+if (monitoringOutage && !document.querySelector(".service-note")) {
+  const note = document.createElement("p");
+  note.className = "service-note";
+  note.setAttribute("role", "note");
+  note.setAttribute("data-nosnippet", "");
+  note.textContent = availabilityMessage(arabic, !!document.getElementById("comparison"));
+  document.querySelector("main")?.prepend(note);
+}
 startAnalytics(source);
 for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
   if (link.id === "install") {

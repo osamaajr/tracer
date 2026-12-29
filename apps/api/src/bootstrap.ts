@@ -17,7 +17,7 @@ async function start(): Promise<void> {
   const repository = config.databaseUrl
     ? new PostgresTracerRepository(config.databaseUrl)
     : new FileTracerRepository(config.dataFile);
-  await repository.getMonitoringPreference("__startup_check__");
+  // Connect on the first real request so a database outage can return HTTP 503.
   const priceFetcher = new HttpPriceFetcher();
   const server = await createTracerServer({ config, repository, priceFetcher });
   let stopMonitoring: () => void = () => undefined;
@@ -42,4 +42,8 @@ async function start(): Promise<void> {
   }
 }
 
-void start();
+void start().catch((error: unknown) => {
+  // Fatal configuration or application startup errors must not reject silently.
+  console.error("Tracer API failed to start", error instanceof Error ? error.name : "Unknown error");
+  process.exitCode = 1;
+});

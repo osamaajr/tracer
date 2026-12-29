@@ -1,4 +1,5 @@
 import "./landing-b.css";
+import { availabilityMessage, monitoringOutage } from "./availability";
 import tracerDemoVideo from "./assets/demo/tracer-demo.mp4";
 import tracerDemoPoster from "./assets/demo/tracer-demo-poster.webp";
 import landingWordmark from "./assets/landing-b/tracer-wordmark-outline-transparent.webp";
@@ -106,6 +107,7 @@ function LandingPageB() {
     <main className="landing-shell landing-shell-b">
       <div className="landing-b-sky" ref={skyRef}>
         <LandingHeader />
+        <AvailabilityNotice />
         <HeroSectionB />
         <div className="landing-b-cloud-bridge" aria-hidden="true" />
       </div>
@@ -117,13 +119,20 @@ function LandingPageB() {
   );
 }
 
+function AvailabilityNotice() {
+  if (!monitoringOutage) return null;
+  return <p className="service-note" role="note" data-nosnippet="">{availabilityMessage(false, false)}</p>;
+}
+
 function HeroSectionB() {
   return (
     <section className="hero landing-b-hero" id="install">
       <div className="hero-copy">
-        <h1>Stop checking if it’s on sale.</h1>
+        <h1>{monitoringOutage ? "One list for everything you might buy." : "Stop checking if it’s on sale."}</h1>
         <p className="hero-text">
-          Keep products from different shops in one wishlist. Turn on price alerts and Tracer can tell you when a saved item costs less.
+          Keep products from different shops in one wishlist. {monitoringOutage
+            ? "Save the exact listings on your device and reopen them to check today’s prices."
+            : "Turn on price alerts and Tracer can tell you when a saved item costs less."}
         </p>
         <a className="primary-button hero-cta" href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={trackStoreClick}>
           <ChromeMark />
@@ -211,22 +220,22 @@ function HeroMonitoringVisual() {
         <div className="landing-b-watch-body">
           <span className="landing-b-watch-icon"><Bookmark aria-hidden="true" size={25} /></span>
           <div>
-            <h2>Watching your item</h2>
-            <p>Tracer keeps checking the price of your saved item.</p>
+            <h2>{monitoringOutage ? "Saved on this device" : "Watching your item"}</h2>
+            <p>{monitoringOutage ? "Reopen the listing to check the latest price." : "Tracer keeps checking the price of your saved item."}</p>
           </div>
         </div>
         <footer>
           <span><CheckCircle2 aria-hidden="true" size={14} />Saved</span>
-          <span>Price alerts on</span>
+          <span>{monitoringOutage ? "Alerts paused" : "Price alerts on"}</span>
         </footer>
       </article>
 
       <FloatingAlertCard
         className="landing-b-alert-price"
-        copy="This item is now £28 less."
+        copy={monitoringOutage ? "Return to the shop to check." : "This item is now £28 less."}
         icon={<ArrowDown aria-hidden="true" size={24} />}
-        time="2h ago"
-        title="Price drop detected"
+        time={monitoringOutage ? "" : "2h ago"}
+        title={monitoringOutage ? "Price checks paused" : "Price drop detected"}
         tone="red"
       />
       <FloatingAlertCard
@@ -307,7 +316,9 @@ function LandingBValueStatement() {
   return (
     <section className="landing-b-value">
       <h2>No more scattered wishlists, bookmarks, or tabs.</h2>
-      <p className="landing-b-watchlist-note">Save the exact listings you’re comparing. Turn on background checks for supported products and get price alerts when Chrome syncs. Some shops block checks.</p>
+      <p className="landing-b-watchlist-note">{monitoringOutage
+        ? "Save the listings you’re comparing and group them into collections. The video also shows price checks, which are temporarily paused."
+        : "Save the exact listings you’re comparing. Turn on background checks for supported products and get price alerts when Chrome syncs. Some shops block checks."}</p>
       <div className="landing-b-video" role="region" aria-label="Tracer product demo">
         <video
           ref={demoVideoRef}
@@ -362,11 +373,12 @@ function LandingBFeatures() {
                   <strong>Daypack</strong><span>£84.50</span>
                 </div>
               </div>
-              <footer><span className="landing-b-save-watching"><i aria-hidden="true" />Watching for price drops</span><span>Across shops <Globe2 aria-hidden="true" size={13} /></span></footer>
+              <footer><span className="landing-b-save-watching"><i aria-hidden="true" />{monitoringOutage ? "Saved locally" : "Watching for price drops"}</span><span>Across shops <Globe2 aria-hidden="true" size={13} /></span></footer>
             </div>
           </div>
         </article>
 
+        {!monitoringOutage && (
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
             <h3 style={{ whiteSpace: "normal", textWrap: "balance" }}>Let Tracer check for price drops.</h3>
@@ -392,6 +404,7 @@ function LandingBFeatures() {
             </div>
           </div>
         </article>
+        )}
 
         <article className="landing-b-editorial-feature">
           <div className="landing-b-editorial-copy">
@@ -436,7 +449,9 @@ function LandingBFeatures() {
       </div>
       <div className="landing-after">
         <h3>Already bought it?</h3>
-        <p>Choose to keep watching on a supported order confirmation page. If the price falls, check the shop’s policy. Tracer does not submit claims or guarantee refunds.</p>
+        <p>{monitoringOutage
+          ? "Check the shop’s current price and policy yourself while purchase protection is paused."
+          : "Choose to keep watching on a supported order confirmation page. If the price falls, check the shop’s policy."} Tracer does not submit claims or guarantee refunds.</p>
       </div>
     </section>
   );
@@ -538,6 +553,7 @@ function SitePage({
   return (
     <main className="site-page-shell landing-shell-b landing-b-subpage" data-background={background}>
       <LandingHeader homeHref="/" />
+      <AvailabilityNotice />
       <div className="site-page-main">
         <header className="site-page-intro">
           <h1>{title}</h1>

@@ -1,3 +1,4 @@
+import { exhaustedQuota } from "./databaseQuota";
 import { normalizeSavedUrl, type PriceFetcher, type ProductRecord } from '@tracer/core';
 import { FileTracerRepository } from './repositories/fileTracerRepository';
 import type { StoredSavedWatch } from './repositories/fileStore';
@@ -34,7 +35,8 @@ export async function runSavedWatchCycle(
           lastCheckedAt: snapshot.observedAt,
         });
         succeeded += 1;
-      } catch {
+      } catch (error) {
+        if (exhaustedQuota(error)) throw error;
         // Never turn an unverified page into a price or erase the last price.
         await repository.updateSavedWatch(watch.userId, watch.id, watch.canonicalUrl, {
           monitoringStatus: watch.monitoringStatus === 'out_of_stock' ? 'out_of_stock' : 'unavailable',

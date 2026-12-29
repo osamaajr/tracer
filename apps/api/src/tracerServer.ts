@@ -1,3 +1,4 @@
+import { exhaustedQuota, sendQuotaUnavailable } from "./databaseQuota";
 import { memoryGrowthStore, registerGrowth } from "./growth";
 import cors from "@fastify/cors";
 import Fastify, {
@@ -125,6 +126,7 @@ export async function createTracerServer(
       });
     }
 
+    if (exhaustedQuota(error)) return sendQuotaUnavailable(reply, error);
     app.log.error(error);
     return reply.code(500).send({ error: "internal_server_error" });
   });
@@ -134,7 +136,7 @@ export async function createTracerServer(
 
   app.get("/health", async () => {
     if (repository instanceof PostgresTracerRepository) {
-      await repository.getMonitoringPreference("__health__");
+      await repository.checkHealth();
     }
     return { ok: true, service: "tracer-api" };
   });
@@ -306,16 +308,17 @@ export async function createTracerServer(
 
   app.get("/api/dashboard", async (request) => {
     const user = requireAuthenticatedUser(request, config);
-    const purchases = await repository.listPurchasesForUser(user.id);
-    const monitoring = await repository.getMonitoringPreference(user.id);
-    const products = await repository.listProductsByIds(
+    const view = repository instanceof PostgresTracerRepository ? await repository.snapshot() : repository;
+    const purchases = await view.listPurchasesForUser(user.id);
+    const monitoring = await view.getMonitoringPreference(user.id);
+    const products = await view.listProductsByIds(
       purchases.map((purchase) => purchase.productId),
     );
-    const opportunities = await repository.listOpportunitiesForUser(user.id);
-    const latestObservations = await repository.listLatestObservationsByProductIds(
+    const opportunities = await view.listOpportunitiesForUser(user.id);
+    const latestObservations = await view.listLatestObservationsByProductIds(
       purchases.map((purchase) => purchase.productId),
     );
-    const activityEvents = await repository.listActivityEventsForPurchases(
+    const activityEvents = await view.listActivityEventsForPurchases(
       purchases.map((purchase) => purchase.id),
       8,
     );
@@ -371,12 +374,13 @@ export async function createTracerServer(
     async (request, reply) => {
       const user = requireAuthenticatedUser(request, config);
       const { purchaseId } = purchaseParamsSchema.parse(request.params);
-      const purchase = (await repository.listPurchasesForUser(user.id))
+      const view = repository instanceof PostgresTracerRepository ? await repository.snapshot() : repository;
+      const purchase = (await view.listPurchasesForUser(user.id))
         .find((candidate) => candidate.id === purchaseId);
       if (!purchase) {
         return reply.code(404).send({ error: "Protected purchase not found" });
       }
-      const observations = await repository.listPriceObservationsByProductIds(
+      const observations = await view.listPriceObservationsByProductIds(
         [purchase.productId],
         5_000,
       );
@@ -411,12 +415,13 @@ export async function createTracerServer(
 
   app.get("/api/extension/sync", async (request) => {
     const user = requireAuthenticatedUser(request, config);
-    const purchases = await repository.listPurchasesForUser(user.id);
-    const opportunities = await repository.listOpportunitiesForUser(user.id);
+    const view = repository instanceof PostgresTracerRepository ? await repository.snapshot() : repository;
+    const purchases = await view.listPurchasesForUser(user.id);
+    const opportunities = await view.listOpportunitiesForUser(user.id);
     const actionableOpportunities = opportunities.filter((opportunity) =>
       isActionableOpportunityStatus(opportunity.status),
     );
-    const activity = await repository.listActivityEventsForPurchases(
+    const activity = await view.listActivityEventsForPurchases(
       purchases.map((purchase) => purchase.id),
       100,
     );
