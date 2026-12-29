@@ -5,9 +5,13 @@ import { startMonitoringScheduler } from "./monitoringScheduler";
 import { FileTracerRepository } from "./repositories/fileTracerRepository";
 import { PostgresTracerRepository } from "./repositories/postgresTracerRepository";
 
-const config = loadConfig();
-
 async function start(): Promise<void> {
+  const config = loadConfig();
+  if (config.maintenance) {
+    const server = await createTracerServer({ config });
+    await server.listen({ port: config.port, host: "0.0.0.0" });
+    return;
+  }
   if ((process.env.NODE_ENV === "production" || process.env.VERCEL) && !config.databaseUrl) {
     throw new Error("DATABASE_URL is required in production");
   }
@@ -15,7 +19,7 @@ async function start(): Promise<void> {
     throw new Error("CRON_SECRET is required on Vercel");
   }
   const repository = config.databaseUrl
-    ? new PostgresTracerRepository(config.databaseUrl)
+    ? new PostgresTracerRepository(config.databaseUrl, config.databaseProvider === "supabase")
     : new FileTracerRepository(config.dataFile);
   // Connect on the first real request so a database outage can return HTTP 503.
   const priceFetcher = new HttpPriceFetcher();

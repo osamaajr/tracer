@@ -1,44 +1,68 @@
-# Production deployment plan
+# Production deployment and recovery
+
+**Database status on 29 December 2026.** Neon Postgres holds customer data. Supabase Free in London is provisioned for a planned migration. Neon remains the configured source. The transfer, traffic switch and retirement of Neon each require separate verification.
 
 ## Architecture
 
-- The existing Vercel project serves `apps/web` at `www.tracercart.com`.
-- A second Vercel project, linked to the same GitHub repository with Root Directory `apps/api`, serves the Fastify API at `api.tracercart.com`.
-- Neon Postgres, provisioned from the Vercel Marketplace, holds protected-purchase state. Each update locks one JSONB state row in a transaction, preserving the existing repository behavior across concurrent functions. The existing normalized schema is reserved for a later scale-up migration.
-- Vercel Cron invokes a secret-protected monitoring route daily at 06:00 UTC. The extension can also request an immediate price check for a protected purchase. Vercel Hobby does not permit the local server's 12-hour cron interval.
-- Saved watchlist items and their price checks remain in Chrome storage. The API is used for protected purchases.
-- The extension generates a random 256-bit installation token, stores it in trusted extension storage, and sends it over HTTPS. The API derives a SHA-256 user key. There is no account sign-in or cross-device sync.
+| Component | Production setup |
+| --- | --- |
+| Website | Vercel project `tracer`, root `apps/web`, branch `main`, serving `www.tracercart.com` |
+| API | Separate Vercel project, root `apps/api`, branch `main`, Node 24, London region `lhr1`, serving `api.tracercart.com` |
+| Monitoring | Authenticated GET schedules in [vercel.json](../apps/api/vercel.json) for `/api/cron/monitor` daily at 06:00 UTC and `/api/cron/saved` every 15 minutes |
+| Extension | Separate Chrome Web Store release. Chrome holds the Saved list and collections. The API receives the watch details needed for background checks and separately confirmed protected purchases. |
+
+The API derives a user key from a random installation token sent over HTTPS. Treat the token as a bearer credential. Losing extension storage loses access to that installation's protected purchases. There is no account recovery or cross-device sync.
+
+The API stores watches, purchases, preferences and monitoring history together in one transactional JSONB row. Optional aggregate milestone counts have a separate table. The normalized schema in `packages/db` is outside this migration. The Vercel entry point `apps/api/index.js` imports the bundled `dist/server.cjs`. The in-process scheduler is disabled on Vercel. Other deployments and standalone workers may run it independently.
+
+Keep both existing Vercel projects, domain assignments and TLS certificates in place. The API uses the Fastify preset and `npm install --include=dev`. Run `npm run build -w @tracer/api` before publication. Check both schedules in the API project after a release. Local development defaults to the file store and a 12-hour purchase monitoring interval.
+
+## Production configuration
+
+Set these only in the **API project's Production environment**. Keep credentials out of Git, command arguments, logs, websites, extension builds, preview deployments and all `VITE_` variables. Confirm the Vercel integration's project and environment scope before transferring records. Use synthetic data for development.
+
+| Setting | Purpose |
+| --- | --- |
+| `TRACER_DATABASE_PROVIDER` unset or `neon` | Use the existing `DATABASE_URL` for Neon. Keep it available for recovery during the transition. |
+| `TRACER_DATABASE_PROVIDER=supabase` | Select the private `tracer` schema through `TRACER_DB_POSTGRES_URL`, the PostgreSQL connection URI supplied by the prefixed Vercel integration. Verify the London project identity and TLS configuration. An absent or invalid target URI or unknown provider must stop startup. |
+| `TRACER_MAINTENANCE=1` | Deploy a frozen API. It returns HTTP 503 with `{"error":"maintenance"}`, `Retry-After: 300` and `Cache-Control: private, no-store` on every route, including health and reports. The worker and scheduler stop starting new cycles. Unset or set to `0` and redeploy to resume. |
+| `CRON_SECRET` | Keep the existing random secret for both schedules. Verify authenticated runs without printing the header. |
+| `TRACER_MONITOR_TOKEN` | Optional, separate secret for the aggregate growth report. Keep it distinct from the cron secret. |
+
+Environment changes take effect in a new deployment. Existing deployments retain their earlier settings. Confirm the active deployment and restart any separate workers after each change. The database provider setting selects one writer. It never copies records or reconciles two databases.
+
+## Database migration
+
+Use the [staged transfer guide](../scripts/db-transfer/README.md) for the operator-only variables, archive format, commands and stop conditions. The transfer tool uses separate source and target connections. Keep the backup and recovery key in separate protected locations outside the checkout.
+
+1. **Prepare.** Publish the transition disclosure on [the privacy page](https://www.tracercart.com/privacy). Check available storage, connection capacity and transfer quota on both sides. Run the transfer tool's read-only `inspect` on Neon. A blocked or incomplete source requires recovery before proceeding. Keep local saving available and leave the website's outage notice visible during an interruption.
+2. **Freeze.** Keep Neon selected. Deploy the maintenance gate and confirm the exact maintenance response on `/health` and a normal read route. A quota-related 503 does not confirm a freeze. Stop independent workers and scheduled jobs, block access to older deployments and stop other writers. Drain in-flight requests and verify no writes can reach either database except the controlled migration. The transfer tool's acknowledgement flag alone cannot enforce this.
+3. **Back up.** From the frozen source, run `export` to a new encrypted archive, then `check` with the recovery key. Preserve a durable copy. This archive covers Tracer's state and any growth rows. Inventory other database objects separately. Stop on unexpected records, missing access, unreadable backups or schema differences.
+4. **Copy and verify.** Use `copy` against an isolated, empty target before starting the application there. The optional `prepare` stage creates empty tables only. Run `verify` independently after commit. Confirm the complete canonical state and ordered aggregate rows match the authenticated archive and the frozen source. Verify `tracer.tracer_state` and `tracer.tracer_growth_counts` have row-level security enabled, are outside exposed API schemas and are inaccessible to public and client roles. Keep both sides frozen if any check fails.
+5. **Stage the destination.** Select `supabase` with maintenance still enabled and redeploy. Confirm the production API received the correct prefixed variable by name without displaying its value. Recheck the maintenance response. The frozen endpoint never connects to storage. Use independent read-only verification for the target and confirm the API role can access the private schema. Keep Neon protected against writes.
+6. **Switch traffic.** Keep schedules and external traffic paused while bringing up the target-backed API with maintenance disabled in a controlled deployment. Check `/health` for HTTP 200 and `{"ok":true,"service":"tracer-api"}`. Check authenticated reads with a dedicated test installation. If traffic cannot be isolated, treat removal of maintenance as the first possible target write. Admit traffic to one verified deployment only.
+7. **Verify service.** With a dedicated test installation, verify a saved-watch sync, a protected purchase, dashboard and history reads, and a successful price check. Confirm persistence across requests and check the next authenticated runs of both schedules. Monitor errors, quota, connection usage and stale checks. Health alone cannot validate a retailer check. Remove the website outage notice only after affected services work. Record the UTC cutover time, deployment identifier, verification results and remaining recovery steps without recording customer data or credentials.
+
+### Rollback and retirement
+
+- **Before any target write**, keep traffic paused and confirm Neon still matches the archive. If Neon is healthy and unchanged, return to the verified source configuration, check health and reads, then resume one writer. If Neon remains unavailable, keep maintenance enabled.
+- **After a possible target write**, freeze again and drain all writers. Preserve both databases and make a fresh protected backup of the latest target state. Reconcile newer purchases, changes, deletions and counts before switching elsewhere. A blind Vercel rollback can restore old environment settings and lose new data. Prefer fixing the deployment against the current authoritative database.
+- **Before retiring Neon**, verify stable production reads, writes and scheduled checks. Rehearse a restore of the encrypted migration archive in a separate, equally protected database and verify the recovered state and counts. Independently back up and test recovery of any newer Supabase data. Use the separate `export-private` stage in the transfer guide to back up Tracer records in the private Supabase schema. An archive check alone does not demonstrate a working restore.
+- Keep Neon protected until recovery is demonstrated, retention obligations are addressed and retirement is approved. Then retire the legacy connection, prevent old deployments from using it, and record the decommissioning decision. Update the website disclosure, README and this guide to reflect the verified provider and any remaining copies.
 
 ## Website deployment and analytics
 
-The `tracer` Vercel project deploys the website from `apps/web` on the `main` branch. Its production domain is `www.tracercart.com`. The website build runs TypeScript checking before Vite creates `dist`; the extension and API have separate release paths.
+Run `npm run build -w @tracer/web` before publishing website changes. Check that the production deployment is ready, then verify the homepage, privacy page and calculators at `/compare/` and `/ar/`. Use `?campaign=qa-release` for internal checks. The [analytics module](../apps/web/src/acquisition.ts) excludes QA campaigns and records eligible website visits and Store handoffs. A handoff is a click. Check completed installations in the separate Store reports.
 
-Vercel Web Analytics is mounted once beside the React app in `apps/web/src/main.tsx` using `@vercel/analytics/react`. It counts website visitors and page views; it does not measure extension usage or API monitoring jobs. After changing website code:
+## Extension release
 
-1. Build the website with `npm run build -w @tracer/web` and push the commit to `main`.
-2. Wait for the `tracer` project's Production deployment to show **Ready** in Vercel.
-3. Visit `https://www.tracercart.com/` in a browser and confirm the page loads `/_vercel/insights/script.js`. Review the project's **Analytics** tab for the resulting page view. Data may take a short time to appear, and content blockers can suppress collection.
+An API storage migration alone does not require a Chrome Web Store upload. For an extension update, first verify the production endpoints and disclosures. Build from the repository root.
 
-This verification visit is itself counted. Do not interpret a single visit or page view as customer traffic.
-
-## Release sequence
-
-1. Review and merge the API, extension, lockfile, and `apps/api/vercel.json` changes to `main`.
-2. In the existing Vercel account, import `osamaajr/tracer` as a **new** project for the API. Set its Root Directory to `apps/api`, Framework Preset to **Fastify**, Production Branch to `main`, and Node version to **24.x**. `apps/api/vercel.json` pins the install command to `npm install --include=dev`. Keep the existing website project and its settings.
-3. In the Vercel Marketplace, provision a Neon Postgres database in a European region close to the API function, connect it to the API project, and confirm the project has a `DATABASE_URL` environment variable. Do not connect a production deployment to a temporary preview database.
-4. Generate a random `CRON_SECRET` of at least 32 bytes and set it as a Production environment variable on the API project. Vercel sends it as a Bearer token when the daily cron runs. Redeploy after the database and secret are connected.
-5. Confirm the deployment's `/health` route returns `{"ok":true,"service":"tracer-api"}`. A failed database connection prevents startup or returns an error on health checks.
-6. Add `api.tracercart.com` to the API project. In IONOS DNS, add the `api` CNAME target Vercel shows. Wait for Vercel to verify DNS and issue TLS.
-7. Build the customer extension from the repository root:
-
-   ```bash
-   VITE_TRACER_API_BASE_URL=https://api.tracercart.com \
-   VITE_TRACER_DASHBOARD_BASE_URL=https://www.tracercart.com \
-   npm run build:release -w @tracer/extension
-   ```
-
-8. Package only the contents of `apps/extension/release`, using the version in `apps/extension/public/manifest.json`, and upload the ZIP to the existing Chrome Web Store item. `manifest.json` must be at the ZIP root. The release build keeps the local `apps/extension/dist` demo untouched. Complete the listing, privacy declarations, and required screenshots before submitting it for review.
-9. On an installed extension, verify a saved-item check, a protected purchase, `/api/dashboard`, an immediate protected-purchase price check, and the next daily cron invocation. Check that an older localhost override is ignored after the customer build is installed.
+```bash
+VITE_TRACER_API_BASE_URL=https://api.tracercart.com \
+VITE_TRACER_DASHBOARD_BASE_URL=https://www.tracercart.com \
+npm run build:release -w @tracer/extension
+```
 
 ## Extension update checklist
 
@@ -55,25 +79,13 @@ Use this checklist for each update to the existing [Tracer Store listing](https:
    npm run verify:monitoring
    ```
 
-3. Run the customer `build:release` command above with the production HTTPS endpoints. Package the contents of `apps/extension/release`, not the development `dist` folder. Confirm the ZIP has `manifest.json` at its root, the intended version and permissions, and no environment files or demo price overrides.
-4. Reload the unpacked extension after rebuilding it and check the changed customer flow. For receipt capture, verify the discounted item price separately from the final order charge including delivery and fees; an explanatory VAT amount must not replace the total. Confirm purchase confirmation screens fit the popup and saved-item monitoring does not open product tabs.
+3. Run the customer `build:release` command above with the production HTTPS endpoints. Package only the contents of `apps/extension/release`. Confirm the ZIP has `manifest.json` at its root, the intended version and permissions, and no environment files or demo price overrides.
+4. Reload the unpacked extension after rebuilding it and check the changed customer flow. For receipt capture, verify the discounted item price separately from the final order charge including delivery and fees. An explanatory VAT amount must not replace the total. Confirm purchase confirmation screens fit the popup and saved-item monitoring does not open product tabs.
 5. Commit reviewed source changes and release evidence, then push them to `main`. Keep private receipts, browser screenshots containing customer information, local preview files, and credentials out of the public repository.
 6. Upload the customer ZIP to the existing Store item. Review package validation and any changed permission or privacy declarations, then submit for review. Uploading a draft alone does not publish an update.
-7. Record the submitted version and review status with the date. Keep “prepared”, “submitted”, and “published” distinct: GitHub, the local unpacked extension, and the Store package each have their own update step.
+7. Record the submitted version and review status with the date. Keep “prepared”, “submitted”, and “published” distinct. GitHub, the local unpacked extension, and the Store package each have their own update step.
 8. After approval and publication, confirm the public version and check that an installed Store copy receives it. Recheck the changed flow against the production services.
 
-The [0.1.6 investigation report](receipt-total-and-confirmation-fix-2026-10-10.md) records that release's parser and layout evidence and the browser checks that remained blocked. It is historical evidence, not confirmation of the current Store version.
+If an extension release fails, keep the API compatible with previously installed versions and follow the Store recovery process independently of the database.
 
-## Configuration and operations
-
-The API project uses the repository's npm workspace install. Its build typechecks the source and bundles the API with its shared workspace packages into `dist/server.cjs`; the root `index.js` is Vercel's Fastify entry point. `apps/api/vercel.json` sets the function region to London and the daily cron. The in-process scheduler is disabled on Vercel. Local development continues to use the 12-hour scheduler and `.tracer-data/dev-store.json` when no database URL is set.
-
-The database holds purchase details and price history. Monitor database usage and API logs after deploys, and export a backup before changing storage formats. The single JSONB state row suits an initial small beta; migrate to the existing normalized tables before the data or request volume grows substantially. The in-memory request limiter is only a per-function-instance guard; configure Vercel Firewall rules if public traffic grows.
-
-The installation token is an anonymous bearer credential. Losing Chrome extension storage loses access to that installation's protected purchases. It does not provide account recovery, cross-device sync, or protection against someone who gains access to the browser profile.
-
-The local pretend saved-item drop is a development override. `build:release` rejects non-empty price-drop overrides so the customer package can only show detected prices.
-
-## Rollback
-
-If the API deploy fails, restore the previous Vercel API deployment and leave the website project in place. If the extension update fails, restore the prior Chrome Web Store package while keeping the API running for already protected purchases. Do not delete the Neon database during rollback.
+The [0.1.6 investigation report](receipt-total-and-confirmation-fix-2026-10-10.md) records that release's parser and layout evidence and the browser checks that remained blocked. Check the current Store version separately.
