@@ -179,16 +179,15 @@ export async function createTracerServer(
     } catch {
       return reply.code(400).send({ error: 'invalid_saved_watchlist' });
     }
-    await savedWatchRepository.setMonitoringEnabled(user.id, parsed.data.monitoringEnabled, new Date().toISOString());
-    const watches = await savedWatchRepository.replaceSavedWatches(user.id, items);
-    return { items: watches.map(({ userId: _userId, lastAttemptedAt: _attemptedAt, lastSyncedAt: _syncedAt, ...item }) => item) };
+    const watches = await savedWatchRepository.replaceSavedWatches(user.id, items, parsed.data.monitoringEnabled);
+    return { items: watches.map(({ userId: _userId, lastSyncedAt: _syncedAt, ...item }) => item) };
   });
 
   app.get('/api/saved-watchlist', async (request, reply) => {
     const user = requireAuthenticatedUser(request, config);
     if (!savedWatchRepository) return reply.code(503).send({ error: 'saved_monitoring_not_configured' });
     const watches = await savedWatchRepository.listSavedWatches(user.id);
-    return { items: watches.map(({ userId: _userId, lastAttemptedAt: _attemptedAt, lastSyncedAt: _syncedAt, ...item }) => item) };
+    return { items: watches.map(({ userId: _userId, lastSyncedAt: _syncedAt, ...item }) => item) };
   });
 
   app.post("/api/purchases/protect", async (request, reply) => {

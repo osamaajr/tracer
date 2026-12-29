@@ -29,14 +29,43 @@ type SavedWatchPatch = Omit<Partial<StoredSavedWatch>, 'priceDropAmount' | 'pric
   priceDropPercent?: number | undefined;
 };
 
+function writeMonitoringPreference(
+  state: StoreState,
+  userId: string,
+  enabled: boolean,
+  updatedAt: string,
+): UserMonitoringPreference {
+  const existing = state.monitoringPreferences.find(
+    (preference) => preference.userId === userId,
+  );
+  if (existing) {
+    existing.enabled = enabled;
+    existing.updatedAt = updatedAt;
+    return existing;
+  }
+
+  const preference = { userId, enabled, updatedAt };
+  state.monitoringPreferences.push(preference);
+  return preference;
+}
+
 export class FileTracerRepository implements TracerRepository {
   private queue: Promise<void> = Promise.resolve();
 
   constructor(private readonly filePath: string) {}
 
-  async replaceSavedWatches(userId: string, items: SavedItem[]): Promise<StoredSavedWatch[]> {
+  async replaceSavedWatches(
+    userId: string,
+    items: SavedItem[],
+    monitoringEnabled?: boolean,
+  ): Promise<StoredSavedWatch[]> {
     return this.mutate((state) => {
       const lastSyncedAt = new Date().toISOString();
+      // A sync updates both settings and watches under the same lock. Direct
+      // repository calls that omit the preference leave it unchanged.
+      if (monitoringEnabled !== undefined) {
+        writeMonitoringPreference(state, userId, monitoringEnabled, lastSyncedAt);
+      }
       const previous = new Map(state.savedWatches.filter(item => item.userId === userId).map(item => [item.id, item]));
       const next = items.map(item => {
         const old = previous.get(item.id);
@@ -219,18 +248,7 @@ export class FileTracerRepository implements TracerRepository {
     updatedAt: string,
   ): Promise<UserMonitoringPreference> {
     return this.mutate((state) => {
-      const existing = state.monitoringPreferences.find(
-        (preference) => preference.userId === userId,
-      );
-      if (existing) {
-        existing.enabled = enabled;
-        existing.updatedAt = updatedAt;
-        return clone(existing);
-      }
-
-      const preference = { userId, enabled, updatedAt };
-      state.monitoringPreferences.push(preference);
-      return clone(preference);
+      return clone(writeMonitoringPreference(state, userId, enabled, updatedAt));
     });
   }
 

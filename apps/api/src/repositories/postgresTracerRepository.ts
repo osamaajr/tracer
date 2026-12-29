@@ -89,7 +89,12 @@ export class PostgresTracerRepository extends FileTracerRepository {
         SELECT state FROM tracer_state WHERE id = 1 FOR UPDATE
       `;
       const state = decodeState(rows[0]?.state ?? emptyStore);
+      // Idle worker claims rebuild the array even when no rows are due.
+      // Compare persisted JSON before transferring the whole state back to
+      // Postgres. Actual claims, lease renewals and expiry still write.
+      const before = JSON.stringify(state);
       const result = mutator(state);
+      if (JSON.stringify(state) === before) return { result };
       await transaction`
         UPDATE tracer_state SET state = ${this.sql.json(state as unknown as postgres.JSONValue)}::jsonb WHERE id = 1
       `;

@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadConfig } from '../config';
 import { createTracerServer } from '../tracerServer';
-import { emptyStore } from '../repositories/fileStore';
+import { clone, emptyStore, type StoreState } from '../repositories/fileStore';
+import { PostgresTracerRepository } from '../repositories/postgresTracerRepository';
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('postgres', () => ({
@@ -107,4 +108,77 @@ it('uses one independent data snapshot per authorised dashboard or sync request'
     expect(r.statusCode).toBe(200);
     expect(query.mock.calls.filter(([sql]) => /SELECT state FROM tracer_state/.test(sql[0]))).toHaveLength(1);
   }
+});
+
+const watch = {
+  id: 'desk-lamp', name: 'Desk lamp', retailer: 'Example', retailerId: 'store_example-com',
+  canonicalUrl: 'https://example.com/products/lamp', savedAt: '2026-12-27T01:00:00.000Z',
+  savedPrice: { amountMinor: 2800, currency: 'GBP' }, status: 'saved' as const,
+};
+
+function mockState() {
+  let state = clone(emptyStore);
+  query.mockImplementation(async (sql: TemplateStringsArray, value?: StoreState) => {
+    if (/SELECT state FROM tracer_state/.test(sql[0]!)) return [{ state: clone(state) }];
+    if (/UPDATE tracer_state SET state/.test(sql[0]!)) state = clone(value!);
+    return [];
+  });
+  return {
+    state: () => state,
+    locks: () => query.mock.calls.filter(([sql]) => /FOR UPDATE/.test(sql[0])).length,
+    writes: () => query.mock.calls.filter(([sql]) => /UPDATE tracer_state SET state/.test(sql[0])).length,
+  };
+}
+
+it('commits saved watches and preference with one locked state write and exposes attempt time only', async () => {
+  const db = mockState();
+  const app = await start();
+  const url = '/api/saved-watchlist';
+  const put = (monitoringEnabled: boolean) => app.inject({
+    method: 'PUT', url, headers, payload: { items: monitoringEnabled ? [watch] : [], monitoringEnabled },
+  });
+  expect((await put(true)).statusCode).toBe(200);
+  expect([db.locks(), db.writes()]).toEqual([1, 1]);
+  const stored = db.state().savedWatches[0]!;
+  expect(db.state().monitoringPreferences).toEqual([
+    { userId: stored.userId, enabled: true, updatedAt: stored.lastSyncedAt },
+  ]);
+
+  const lastAttemptedAt = '2026-12-28T10:00:00.000Z';
+  Object.assign(stored, { lastAttemptedAt, monitoringStatus: 'unavailable' });
+  for (const response of [await app.inject({ method: 'GET', url, headers }), await put(true)]) {
+    const item = response.json().items[0];
+    expect(item).toMatchObject({ id: watch.id, lastAttemptedAt, monitoringStatus: 'unavailable' });
+    expect(item).not.toHaveProperty('userId');
+    expect(item).not.toHaveProperty('lastSyncedAt');
+  }
+  query.mockClear();
+  expect((await put(false)).statusCode).toBe(200);
+  expect([db.locks(), db.writes()]).toEqual([1, 1]);
+  expect(db.state().savedWatches).toEqual([]);
+  expect(db.state().monitoringPreferences).toMatchObject([{ userId: stored.userId, enabled: false }]);
+});
+
+it('preserves an omitted preference and skips idle JSON updates without skipping claims or expiry', async () => {
+  const db = mockState();
+  const store = new PostgresTracerRepository('postgres://test.invalid/test');
+  cleanup.push(() => store.close());
+  await store.setMonitoringEnabled('test', false, watch.savedAt);
+  await store.replaceSavedWatches('test', [watch]);
+  expect(db.state().monitoringPreferences).toEqual([{ userId: 'test', enabled: false, updatedAt: watch.savedAt }]);
+  const synced = Date.parse(db.state().savedWatches[0]!.lastSyncedAt!);
+  const at = (hours: number) => new Date(synced + hours * 3_600_000).toISOString();
+  query.mockClear();
+  expect(await store.claimSavedWatches(at(0), 6)).toEqual([]);
+  expect([db.locks(), db.writes()]).toEqual([1, 0]);
+
+  await store.setMonitoringEnabled('test', true, at(1));
+  query.mockClear();
+  expect(await store.claimSavedWatches(at(1), 6)).toMatchObject([{ id: watch.id, lastAttemptedAt: at(1) }]);
+  expect(await store.claimSavedWatches(at(2), 6)).toEqual([]);
+  expect([db.locks(), db.writes()]).toEqual([2, 1]);
+  expect(await store.claimSavedWatches(at(25), 6)).toHaveLength(1);
+  expect(await store.claimSavedWatches(at(45 * 24), 6)).toEqual([]);
+  expect(db.state().savedWatches).toEqual([]);
+  expect([db.locks(), db.writes()]).toEqual([4, 3]);
 });
