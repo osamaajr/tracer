@@ -36,7 +36,12 @@ export function startAnalytics(source: string) {
   // which would lose the open guide, language and campaign on reload.
   inject({ disableAutoTrack: true });
   const path = location.pathname.startsWith("/install-click/") ? "/" : location.pathname;
-  pageview({ path });
+  // Give tagged calculator visits a distinct path in Vercel without adding
+  // a second page view, copying arbitrary parameters or changing the address.
+  const tagged = /^\/(ar|compare)\/?$/.exec(path);
+  const explicit = campaign(new URL(location.href));
+  pageview({ path: tagged && explicit === source && explicit !== "direct"
+    ? "/" + tagged[1] + "/from/" + source : path });
 }
 
 export function recordInstallClick(source: string) {

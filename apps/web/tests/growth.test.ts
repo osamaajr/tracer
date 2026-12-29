@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseHTML } from "linkedom";
 import { readFileSync } from "node:fs";
-import { campaign, internalLink, isQA, recordInstallClick, storeLink } from "../src/acquisition";
+import { campaign, internalLink, isQA, recordInstallClick, startAnalytics, storeLink } from "../src/acquisition";
 import { compare, minorUnits } from "../src/comparison";
 import { inject, pageview } from "@vercel/analytics";
 
@@ -35,6 +35,21 @@ describe("Store campaign handling", () => {
     expect(pageview).toHaveBeenCalledTimes(2);
     expect(pageview).toHaveBeenLastCalledWith({ path: "/install-click/uk-audio-budget-01" });
     expect(nextPage.pathname).toBe("/ar/");
+  });
+
+  it("reports one labelled calculator visit without query values or QA visits", () => {
+    vi.stubEnv("PROD", true);
+    for (const page of ["ar", "compare"]) {
+      for (const source of ["beta-delivery-01", "qa-click"]) {
+        const url = new URL("/" + page + "/?campaign=" + source + "&budget=125", host);
+        vi.stubGlobal("location", url);
+        startAnalytics(campaign(url));
+        expect(url.pathname).toBe("/" + page + "/");
+      }
+    }
+    expect(vi.mocked(pageview).mock.calls).toEqual([
+      [{path: "/ar/from/beta-delivery-01"}], [{path: "/compare/from/beta-delivery-01"}],
+    ]);
   });
 
   it("uses safe fallback labels and drops malformed tags", () => {
