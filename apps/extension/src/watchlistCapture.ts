@@ -1,4 +1,4 @@
-import { extractSavedProduct, extractZaraSavedProduct, findProductPageImages, productImageIdentity } from '@tracer/core';
+import { extractSavedProduct, extractZaraSavedProduct, findProductPageImages, isProductDetailPath, productImageIdentity, type SavedProduct } from '@tracer/core';
 const traceEnabled = import.meta.env.MODE !== 'production' || import.meta.env.VITE_TRACER_STARTUP_TRACE === true;
 type WatchlistCaptureListener = (
   message: { type?: string },
@@ -9,9 +9,11 @@ type WatchlistCaptureListener = (
 declare global {
   interface Window {
     __tracerWatchlistCaptureListener?: WatchlistCaptureListener;
+    __tracerCancelHydration?: () => void;
   }
 }
 
+window.__tracerCancelHydration?.();
 const previousListener = window.__tracerWatchlistCaptureListener;
 if (previousListener) chrome.runtime.onMessage.removeListener(previousListener);
 
@@ -72,14 +74,21 @@ chrome.runtime.onMessage.addListener(watchlistCaptureListener);
 
 async function extractCurrentSavedProduct(pageUrl: string) {
   const standardStartedAt = performance.now();
-  const standard = extractSavedProduct(document, pageUrl, {
-    includeImage: false,
+  window.__tracerCancelHydration?.();
+  const read = () => extractSavedProduct(document, pageUrl, {
+    includeImage: false, includePrimaryImage: true,
     ...(traceEnabled ? {
       onTiming: (name: string, durationMs: number) => console.debug(`[Tracer startup] ${name}: ${durationMs.toFixed(1)}ms`),
     } : {}),
   });
+  const standard = read();
   if (traceEnabled) console.debug(`[Tracer startup] extractSavedProduct metadata: ${(performance.now() - standardStartedAt).toFixed(1)}ms`);
-  if (standard?.savedPrice || !/(^|\.)zara\.com$/i.test(new URL(pageUrl).hostname)) return standard;
+  if (standard?.savedPrice || standard?.availability === 'out_of_stock') return standard;
+  const url = new URL(pageUrl);
+  if (!/(^|\.)zara\.com$/i.test(url.hostname)) {
+    if (typeof MutationObserver === 'undefined' || (!standard && !isProductDetailPath(url.pathname))) return standard;
+    return awaitHydration(pageUrl, standard, read);
+  }
   try {
     const ajaxUrl = new URL(pageUrl);
     ajaxUrl.searchParams.set('ajax', 'true');
@@ -89,4 +98,37 @@ async function extractCurrentSavedProduct(pageUrl: string) {
   } catch {
     return standard;
   }
+}
+
+// Only observe an incomplete product during a popup request. Bound both elapsed
+// time and DOM reads, even on busy SPAs that continually update the page.
+function awaitHydration(pageUrl: string, initial: SavedProduct | null, read: () => SavedProduct | null) {
+  return new Promise<SavedProduct | null>(resolve => {
+    let latest = initial;
+    let reads = 0;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const finish = (result: SavedProduct | null) => {
+      observer.disconnect();
+      clearTimeout(deadline);
+      clearTimeout(pending);
+      delete window.__tracerCancelHydration;
+      resolve(location.href === pageUrl ? result : null);
+    };
+    const check = () => {
+      pending = undefined;
+      if (location.href !== pageUrl) return finish(null);
+      latest = read();
+      if (++reads >= 3 || latest?.savedPrice || latest?.availability === 'out_of_stock') finish(latest);
+    };
+    const observer = new MutationObserver(() => {
+      if (location.href !== pageUrl) return finish(null);
+      if (pending === undefined) pending = setTimeout(check, 65);
+    });
+    const deadline = setTimeout(() => finish(pending === undefined ? latest : read()), 550);
+    window.__tracerCancelHydration = () => finish(null);
+    observer.observe(document, {
+      childList: true, subtree: true, characterData: true, attributes: true,
+      attributeFilter: ['content', 'href', 'data-price', 'data-product-price', 'aria-label'],
+    });
+  });
 }

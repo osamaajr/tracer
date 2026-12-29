@@ -34,8 +34,8 @@ export function stockFromProductDom(document: Document, scope: Element | null): 
   if (root) {
     for (const element of root.querySelectorAll('[itemprop="availability"], [data-stock-status], [data-testid*="stock" i], h2, h3, p, button')) {
       if (!visible(element) || !belongsToProduct(element)) continue;
-      const value = element.getAttribute('content') ?? element.getAttribute('href') ?? element.getAttribute('data-stock-status') ?? element.textContent;
-      if (value && value.length <= 40) signals.push(stockFromValue(value));
+      const value = element.getAttribute('content') ?? element.getAttribute('href') ?? element.getAttribute('data-stock-status') ?? element.textContent?.trim();
+      if (value && value.length <= 40) signals.push(stockFromValue(value.replace(/\s*\(\d+ available\)\s*$/i, '')));
     }
   }
   const known = new Set(signals.filter(state => state !== 'unknown'));

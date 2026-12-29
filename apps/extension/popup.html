@@ -1266,6 +1266,13 @@
         white-space: nowrap;
       }
 
+      #settingsPanel { max-height:480px; overflow-y:auto; }
+      #syncChoice { background:var(--canvas); color:#171a18; padding:22px; width:318px; max-width:90%; border:1px solid #dedbd4; border-radius:20px; }
+      #syncChoice::backdrop { background:rgb(25 29 23 / 32%); }
+      #syncChoice h2 { margin:0 0 12px; font:500 25px/1.1 Georgia,serif; }
+      #syncChoice p { margin:0 0 14px; font:14px/1.45 Arial,sans-serif; }
+      #syncChoice button { width:100%; min-height:40px; border-radius:24px; font-weight:600; background:white; border:1px solid #dedbd4; color:#171a18; }
+      #syncChoice #allowSavedSync { background:#171a18; color:white; margin-bottom:8px; }
       .settings-cards {
         display: grid;
         gap: 12px;
@@ -1388,6 +1395,13 @@
       h1,.items-heading h1,.item-detail-screen h1,.settings-heading h1,.state-panel > strong { font-family:Georgia,serif; font-weight:400; font-size:29px; line-height:1.1; letter-spacing:-.02em; white-space:normal; }
       .product-title h2 { font-family:inherit; font-size:16px; line-height:1.3; }
       .product-card,.success-summary,.item-row,.settings-card,.popup-menu,.item-facts { background:var(--panel); border-color:var(--line); border-radius:18px; box-shadow:0 8px 24px #27302108; }
+      #settingsPanel { max-height:480px; overflow-y:auto; }
+      #syncChoice { background:var(--canvas); color:#171a18; padding:22px; width:318px; max-width:90%; border:1px solid #dedbd4; border-radius:20px; }
+      #syncChoice::backdrop { background:rgb(25 29 23 / 32%); }
+      #syncChoice h2 { margin:0 0 12px; font:500 25px/1.1 Georgia,serif; }
+      #syncChoice p { margin:0 0 14px; font:14px/1.45 Arial,sans-serif; }
+      #syncChoice button { width:100%; min-height:40px; border-radius:24px; font-weight:600; background:white; border:1px solid #dedbd4; color:#171a18; }
+      #syncChoice #allowSavedSync { background:#171a18; color:white; margin-bottom:8px; }
       .settings-cards { gap:12px; }
       .settings-card { padding:18px; }
       .settings-card-copy p { color:#696d65; line-height:1.5; }
@@ -2071,6 +2085,8 @@
       .detail-action-link { width:22px; height:22px; flex-basis:22px; border:0; border-radius:0; background:transparent; color:#ffffff; }
     </style>
     <link rel="stylesheet" href="assets/collections.css" />
+  <link rel="stylesheet" href="/assets/arabic.css">
+    <link rel="stylesheet" href="/assets/growth.css">
   </head>
   <body>
     <main id="app" data-screen="detecting">
@@ -2085,6 +2101,8 @@
           <img class="wordmark-image" src="/assets/tracer-outline.webp" alt="Tracer" width="336" height="111" decoding="async" fetchpriority="high" />
         </div>
         <div class="top-actions">
+          <span id="syncNotice" role="status" translate="no" hidden></span>
+          <a id="growthReview" translate="no" target="_blank" rel="noopener noreferrer" href="https://chromewebstore.google.com/detail/tracer/dhefgfndmihnonnclclmmjmgnhidgokm/reviews" hidden></a>
           <span class="active-pill">Active</span>
           <button class="menu-toggle" id="menuToggle" type="button" aria-label="Menu" aria-expanded="false">⋮</button>
           <button class="settings-toggle" id="settingsToggle" type="button" aria-label="Settings" aria-expanded="false">
@@ -2364,11 +2382,23 @@
           <article class="settings-card">
             <div class="settings-card-copy">
               <strong>Monitoring</strong>
-              <p>Tracer monitors your saved items and protected purchases automatically.</p>
+              <p>Pause or resume checks for protected purchases and any enabled saved item checks.</p>
             </div>
             <button class="settings-switch" id="monitoringToggle" type="button" role="switch" aria-checked="true" aria-label="Monitoring"></button>
           </article>
 
+          <article class="settings-card">
+            <div class="settings-card-copy">
+              <strong>Saved item checks</strong>
+              <p>Let Tracer check prices while Chrome is closed. Turn off to remove your saved list from the server on the next sync.</p>
+              <p id="syncExplanation" translate="no" hidden></p>
+            </div>
+            <button class="settings-switch" id="savedSyncToggle" type="button" role="switch" aria-checked="false" aria-label="Saved item checks"></button>
+          </article>
+          <article class="settings-card" id="growthOptions" translate="no" hidden>
+            <div class="settings-card-copy"><strong id="growthTitle"></strong><p id="growthDetails"></p></div>
+            <button class="settings-switch" type="button" id="growthToggle" aria-describedby="growthDetails" role="switch" aria-checked="false"></button>
+          </article>
           <div class="settings-clear-pill" id="clearPurchasesPill" data-confirming="false">
             <button class="settings-card settings-clear" id="clearProtectedPurchases" type="button" aria-expanded="false" aria-controls="clearConfirmation">
               <span class="settings-card-copy">
@@ -2419,6 +2449,18 @@
 
       <button id="scan" type="button" hidden>Scan current tab</button>
     </main>
+    <dialog id="growthGuide" translate="no" aria-labelledby="growthHeading" aria-describedby="growthGuideText">
+      <h2 id="growthHeading"></h2><p id="growthGuideText"></p>
+      <label><input type="checkbox" id="growthOptIn" aria-describedby="growthGuideDetails"><span id="growthOptInText"></span></label>
+      <p id="growthGuideDetails"></p><button type="button" id="growthDone" autofocus></button>
+    </dialog>
+    <dialog id="syncChoice" aria-labelledby="syncChoiceTitle" aria-describedby="syncChoiceInfo">
+      <h2 id="syncChoiceTitle">Watch saved prices?</h2>
+      <p id="syncChoiceInfo">Tracer can check prices while Chrome is closed. This sends your current and future saved items’ names, shops, links, prices, identifiers and save times to Tracer’s server using a randomly generated installation ID.</p>
+      <p>Collections stay in Chrome. You can change this choice in Settings.</p>
+      <button type="button" id="allowSavedSync">Allow background checks</button>
+      <button type="button" id="keepSavedLocal" autofocus>Keep saved items on this device</button>
+    </dialog>
     <script type="module" src="/src/popup.ts"></script>
   </body>
 </html>

@@ -132,6 +132,8 @@ export function normalizePublicStoreUrl(
   parsed.hostname = host;
   removeTrackingParameters(parsed);
   parsed.searchParams.sort();
+  // Strip the path separator, never a slash belonging to a query value.
+  if (parsed.pathname !== "/") parsed.pathname = parsed.pathname.replace(/\/$/, "");
 
   return {
     host,
@@ -144,7 +146,9 @@ const removableQueryParameters = new Set([
   "affiliate",
   "clickid",
   "fbclid",
-  "gclid",
+  "gclid", "gclsrc", "gbraid", "wbraid", "gad_source", "gad_campaignid",
+  "msclkid", "srsltid", "_gl", "_ga",
+  "cq_src", "cq_cmp", "cq_con", "cq_term", "cq_med", "cq_plac", "cq_net", "cq_plt",
   "mc_cid",
   "mc_eid",
   "ref",
@@ -157,7 +161,8 @@ const removableQueryParameters = new Set([
 function removeTrackingParameters(url: URL): void {
   for (const key of [...url.searchParams.keys()]) {
     const normalizedKey = key.toLowerCase();
-    if (normalizedKey.startsWith("utm_") || removableQueryParameters.has(normalizedKey)) {
+    const paidSearch = normalizedKey === "extid" && url.searchParams.getAll(key).every(value => /^ps[_-]/i.test(value));
+    if (paidSearch || normalizedKey.startsWith("utm_") || removableQueryParameters.has(normalizedKey)) {
       url.searchParams.delete(key);
     }
   }

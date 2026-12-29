@@ -5,6 +5,12 @@ import { spawnSync } from "node:child_process";
 
 const extensionRoot = resolve(import.meta.dirname, "..");
 const outputName = process.env.TRACER_EXTENSION_OUTPUT_DIR ?? "dist";
+// The swap below recursively removes the previous output. Never allow it to
+// select source folders or arbitrary paths supplied by the environment.
+if (!/^(?:release|dist(?:-[a-z0-9_-]+)?)$/.test(outputName)) {
+  throw new Error("Use dist, a dist- prefixed preview directory, or release for extension output");
+}
+if (outputName === "release") await import("./validate-release.mjs");
 const outDir = resolve(extensionRoot, outputName);
 const nextDir = resolve(extensionRoot, `.${outputName}-next`);
 const previousDir = resolve(extensionRoot, `.${outputName}-previous`);

@@ -1,0 +1,57 @@
+/* Only the extension popup. Preserve the wordmark, product artwork and prices. */
+html[lang="ar"] body,
+html[lang="ar"] body :is(button, input, h1, h2, p, label, small, strong, span, a, dt, dd) {
+  font-family: "Geeza Pro", "Segoe UI", Tahoma, Arial, sans-serif !important;
+  letter-spacing: normal !important;
+  text-transform: none;
+}
+html[lang="ar"] :is(.brand, .fan-mark, .saved-image-picker, #productUrl, input[type=url], input[inputmode=decimal], input[type=datetime-local]) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[lang="ar"] :is(#detailName, #detailRetailerText, #productName, #summaryProductName, #retailer,
+  .saved-copy strong, .item-row-copy strong, .collection-card-copy strong, .collection-choice strong,
+  .items-heading h1[translate=no], input[type=text], .saved-copy p:not([class]), .collection-choice small[translate=no]) {
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+html[lang="ar"] :is(.product-title, .product-title h2, .product-head, .item-row, .popup-menu button,
+  .settings-card, .collection-card, .saved-copy, .collection-choice, .review-panel label, .detail-action-copy) {
+  text-align: start !important;
+}
+html[lang="ar"] :is(.detail-row dd, .item-facts dd) { text-align: end; }
+html[lang="ar"] :is(#popupBack, #emptyContinueBrowsing span) { transform: scaleX(-1); }
+html[lang="ar"] .popup-menu { left: 16px; right: auto; }
+html[lang="ar"] #emptyContinueBrowsing span { left: 20px; right: auto; }
+html[lang="ar"] .idle-tip > div {
+  padding-inline: 10px 0;
+  border-left: none;
+  border-right: 1px solid #eae6df;
+}
+html[lang="ar"] :is(.idle-tip, .settings-card-copy p, #syncChoice p, #growthGuide p, .collection-dialog-description) {
+  line-height: 1.55;
+}
+html[lang="ar"] :is(#syncChoice, #growthGuide) { max-height: 92vh; overflow-y: auto; }
+html[lang="ar"] :is(#syncChoice, #growthGuide) button {
+  white-space: normal;
+  padding: 8px 12px;
+  line-height: 1.4;
+}
+html[lang="ar"] #syncChoice h2 { font-size: 21px; line-height: 1.35; }
+html[lang="ar"] :is(.idle-copy h1, .detected-copy h1, .success-copy h1, #watchHeading) {
+  line-height: 1.25 !important;
+  font-size: 29px !important;
+}
+html[lang="ar"] :is(.watchlist-screen, .detected-screen) .protect::after { margin-inline: 12px 0 !important; }
+html[lang="ar"] .watchlist-screen .protect[data-status=ready]::after,
+html[lang="ar"] main[data-screen=detected] .protect::after { content: '←'; }
+html[lang="ar"] .settings-switch[aria-checked=true]::after { transform: translateX(-22px); }
+html[lang="ar"] .detail-action-switch[aria-checked=true] > span { transform: translateX(-15px); }
+html[lang="ar"] .items-list { padding-inline: 1px var(--items-scroll-clearance); }
+html[lang="ar"] main[data-collections-enabled=true] .items-segments::before { inset: 4px 4px 4px auto; }
+html[lang="ar"] main[data-collections-enabled=true] .items-segments:has(#collectionsTab[aria-pressed=true])::before {
+  transform: translateX(calc(-100% - 4px));
+}
+html[lang="ar"] main[data-collections-enabled=true] .items-segments:has(#protectedTab[aria-pressed=true])::before {
+  transform: translateX(calc(-200% - 8px));
+}

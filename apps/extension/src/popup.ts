@@ -1,3 +1,5 @@
+import {localisePopup, popupLabel, isArabicUI} from './arabic';
+import {mountGrowth} from './growthPopup';
 import { normalizeSavedUrl, productImageIdentity, type SavedProduct, type SavedItem } from "@tracer/core";
 import { populateConfetti, populateSavedConfetti } from "./confetti";
 import {
@@ -17,11 +19,12 @@ import {
   queuePendingPurchase,
   savePendingPriceCheck,
   samePurchaseDraft,
-  setPendingPurchases,
+  acknowledgePendingPurchases,
+  removePendingPurchase,
   type PendingProtectedPurchase,
 } from "./pendingPurchases";
-import { configuredBaseUrl, defaultApiBaseUrl, defaultDashboardBaseUrl, defaultUserId, collectionsPreviewEnabled } from "./config";
-import { CollectionsView, openItemSvg, removeItemSvg } from './collectionsView';
+import { fetchTracer, configuredBaseUrl, defaultApiBaseUrl, defaultDashboardBaseUrl, defaultUserId, collectionsPreviewEnabled } from "./config";
+import { CollectionsView } from './collectionsView';
 import { collectionsKey } from './collections';
 import { getTracerUserId } from "./identity";
 import { clearPurchasePriceCheck, readPurchasePriceChecks, savePurchasePriceCheck } from "./purchasePriceCache";
@@ -315,6 +318,59 @@ let dashboardCache: DashboardData | null = null;
 let confettiPopulated = false;
 let savedCelebrationTimer = 0;
 let monitoringEnabled = true;
+let savedSyncAllowed = false;
+const savedSyncToggle = document.getElementById('savedSyncToggle') as HTMLButtonElement;
+const syncChoice = document.getElementById('syncChoice') as HTMLDialogElement;
+const syncKeys = ['tracerSavedSyncChoice', 'tracerSavedSyncFailed'];
+function describeSavedSync(stored: Record<string, unknown>) {
+  const removing = stored.tracerSavedSyncChoice === 'removing';
+  const failed = stored.tracerSavedSyncChoice === 'allow' && !!stored.tracerSavedSyncFailed;
+  const notice = getElement('syncNotice');
+  const detail = getElement('syncExplanation');
+  const ar = isArabicUI();
+  notice.hidden = detail.hidden = !removing && !failed;
+  notice.textContent = removing ? (ar ? 'الحذف معلّق' : 'Removal pending')
+    : failed ? (ar ? 'تعذرت المزامنة' : 'Sync failed') : '';
+  detail.textContent = removing
+    ? (ar ? 'طلبنا حذف القائمة من الخادم. قد تستمر المتابعة حتى تنجح المزامنة. تبقى القائمة على جهازك.'
+      : 'Waiting to remove the server copy. Checks may continue until sync succeeds. Your list stays on this device.')
+    : failed ? (ar ? 'تعذرت مزامنة الأسعار. تحقّق من السعر في المتجر قبل الشراء.'
+      : 'Couldn’t sync prices. Check the current price at the shop before buying.') : '';
+  notice.title = detail.textContent;
+}
+const savedChoiceReady = chrome.storage.local.get(syncKeys).then(stored => {
+  describeSavedSync(stored);
+  savedSyncAllowed = stored.tracerSavedSyncChoice === 'allow';
+  setSwitchValue(savedSyncToggle, savedSyncAllowed);
+});
+
+async function offerSavedChecks() {
+  await savedChoiceReady;
+  if (savedSyncAllowed || syncChoice.open) return;
+  const stored = await chrome.storage.local.get('tracerSavedSyncChoice');
+  if (stored.tracerSavedSyncChoice === undefined && !syncChoice.open) syncChoice.showModal();
+}
+
+async function changeSavedSync(allow: boolean) {
+  const { tracerSavedSyncChoice: previous } = await chrome.storage.local.get('tracerSavedSyncChoice');
+  // A second local-only choice cannot acknowledge an offline server deletion.
+  if (allow || previous !== 'removing') {
+    const choice = allow ? 'allow' : previous === 'allow' ? 'removing' : 'local';
+    await chrome.storage.local.set({ tracerSavedSyncChoice: choice });
+  }
+  savedSyncAllowed = allow;
+  setSwitchValue(savedSyncToggle, allow);
+  if (syncChoice.open) syncChoice.close();
+  void chrome.storage.local.get(syncKeys).then(describeSavedSync);
+  if (currentState === 'items') collectionsView.refresh();
+}
+
+savedSyncToggle.addEventListener('click', () => {
+  if (savedSyncAllowed) void changeSavedSync(false);
+  else syncChoice.showModal();
+});
+getElement('allowSavedSync').addEventListener('click', () => void changeSavedSync(true));
+getElement('keepSavedLocal').addEventListener('click', () => void changeSavedSync(false));
 let protectedItemCount = 0;
 let savedItemCount = 0;
 
@@ -340,28 +396,31 @@ const collectionsView = new CollectionsView({
     return response.result;
   },
   watchlist: watchlistRequest,
-  showItems: () => { renderState('items', 'Your items', ''); },
+  showItems: () => {
+    // Invalidate a pending Purchased request before touching the shared list.
+    itemsLoadRunId += 1;
+    renderState('items', 'Your items', '');
+  },
   renderProduct: renderSavedProduct,
   displayItem: displaySavedPriceDrop,
-  updateCount: count => { savedItemCount = count; updateMenuItemsCount(); },
-  monitoringEnabled: () => monitoringEnabled,
+  updateCount: count => { savedItemCount = count; updateMenuItemsCount(); if (count) void offerSavedChecks(); },
+  monitoringEnabled: () => monitoringEnabled && savedSyncAllowed,
 });
-if (collectionsView) {
-  app.dataset.collectionsEnabled = 'true';
-  setItemsSegment(true);
-  clearSavedItems.querySelector('p')!.textContent = 'Remove all saved items. Your empty collections stay.';
-  if (collectionsPreviewEnabled) {
-    app.dataset.collectionsPreview = 'true';
-    protectedTab.hidden = true;
-    clearPurchasesPill.hidden = true;
-    const descriptions = getElement('settingsPanel').querySelectorAll('.settings-card-copy p');
-    if (descriptions[0]) descriptions[0].textContent = 'Get notified when a saved item drops in price.';
-    if (descriptions[1]) descriptions[1].textContent = 'Tracer checks your saved items automatically, including those in collections.';
-  }
-  chrome.storage.onChanged?.addListener((changes, area) => {
-    if (area === 'local' && (changes.tracerWatchlistV1 || changes[collectionsKey])) collectionsView.refresh();
-  });
+app.dataset.collectionsEnabled = 'true';
+setItemsSegment(true);
+clearSavedItems.querySelector('p')!.textContent = 'Remove all saved items. Your empty collections stay.';
+if (collectionsPreviewEnabled) {
+  app.dataset.collectionsPreview = 'true';
+  protectedTab.hidden = true;
+  clearPurchasesPill.hidden = true;
+  const descriptions = getElement('settingsPanel').querySelectorAll('.settings-card-copy p');
+  if (descriptions[0]) descriptions[0].textContent = 'Get notified when a saved item drops in price.';
+  if (descriptions[1]) descriptions[1].textContent = 'Tracer checks your saved items automatically, including those in collections.';
 }
+chrome.storage.onChanged?.addListener((changes, area) => {
+  if (area === 'local' && syncKeys.some(key => changes[key])) void chrome.storage.local.get(syncKeys).then(describeSavedSync);
+  if (area === 'local' && (changes.tracerWatchlistV1 || changes[collectionsKey])) collectionsView.refresh();
+});
 traceStartupStage("popup DOM bindings ready", popupModuleStartedAt);
 savedTab.addEventListener('click', () => { void showSavedItems(); });
 collectionsTab.addEventListener('click', () => { void collectionsView.showCollections(); });
@@ -445,13 +504,9 @@ if (startWithDetectedPreview) {
 }
 
 saveButton.addEventListener("click", () => {
-  const value = apiInput.value.trim();
-
-  if (
-    !(defaultApiBaseUrl.startsWith("http://") && value.startsWith("http://localhost:")) &&
-    !(defaultApiBaseUrl.startsWith("http://") && value.startsWith("http://127.0.0.1:")) &&
-    !value.startsWith("https://")
-  ) {
+  const input = apiInput.value.trim().replace(/\/+$/, "");
+  const value = configuredBaseUrl(input, defaultApiBaseUrl);
+  if (value !== input) {
     apiInput.setAttribute("aria-invalid", "true");
     apiInput.focus();
     return;
@@ -845,12 +900,12 @@ function renderCapturedPurchase(draft: PurchaseDraft, summary?: ScanResponse["su
   const itemCount = draft.lineItems.length;
 
   productName.textContent = itemCount > 1
-    ? `${itemCount} items in this order`
-    : primaryItem?.productName ?? summary?.productName ?? "Detected purchase";
+    ? popupLabel(`${itemCount} items in this order`)
+    : primaryItem?.productName ?? summary?.productName ?? popupLabel("Detected purchase");
   itemSubtitle.textContent = buildSubtitle(draft, itemCount);
   totalPaid.textContent = total ? formatMoney(total) : summary?.totalDisplay ?? "Needs review";
   getElement("detectedPaidLabel").textContent = draft.orderTotalPaid ? "Order total paid" : "Item subtotal";
-  retailerLabel.textContent = draft.retailerName || summary?.retailerName || "Store";
+  retailerLabel.textContent = draft.retailerName || summary?.retailerName || popupLabel("Store");
   purchaseDate.textContent = formatDisplayDate(draft.purchasedAt);
   matchStatus.textContent = buildMatchLabel(draft, primaryItem);
   matchStatus.dataset.quality = buildMatchQuality(draft, primaryItem);
@@ -884,8 +939,8 @@ function renderProtectedPurchase(options: {
   summaryStatus.textContent = options.pendingSync ? "Watching" : "Monitoring active";
   app.dataset.celebrate = String(options.newlyProtected);
   summaryProductName.textContent = draft && draft.lineItems.length > 1
-    ? `${draft.lineItems.length} items in this order`
-    : primaryItem?.productName ?? "Protected purchase";
+    ? popupLabel(`${draft.lineItems.length} items in this order`)
+    : primaryItem?.productName ?? popupLabel("Protected purchase");
   summarySubtitle.textContent = draft ? buildSubtitle(draft, draft.lineItems.length) : "Monitoring active";
   summaryPaid.textContent = draft?.orderTotalPaid
     ? formatMoney(draft.orderTotalPaid)
@@ -908,7 +963,7 @@ function renderProtectedPurchase(options: {
 }
 
 function renderState(state: PopupState, title: string, copy: string): void {
-  if (state !== 'items') collectionsView?.leave();
+  if (state !== 'items') collectionsView.leave();
   currentState = state;
   app.dataset.screen = state;
   app.dataset.retryable = "false";
@@ -1175,6 +1230,7 @@ function refreshOpportunityStatus(): Promise<void> {
   });
   const savedCount = watchlistRequest<SavedItem[]>('LIST').then((items) => {
     savedItemCount = items.length;
+    if (savedItemCount) void offerSavedChecks();
   }).catch(() => undefined);
   return Promise.all([protectedCount, savedCount]).then(updateMenuItemsCount);
 }
@@ -1362,10 +1418,7 @@ async function toggleSetting(
     if (key === "monitoringEnabled") {
       monitoringEnabled = next;
       if (!collectionsPreviewEnabled) void persistMonitoringSetting(next).catch(() => undefined);
-      if (collectionsView && currentState === 'items') collectionsView.refresh();
-      if (currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true') {
-        void showSavedItems();
-      }
+      if (currentState === 'items') collectionsView.refresh();
     }
   } catch {
     setSwitchValue(toggle, previous);
@@ -1380,7 +1433,7 @@ async function toggleSetting(
 async function persistMonitoringSetting(enabled: boolean): Promise<void> {
   const userId = await getTracerUserId();
   const response = await withTimeout(
-    fetch(`${apiBaseUrl}/api/settings/monitoring`, {
+    fetchTracer(`${apiBaseUrl}/api/settings/monitoring`, {
       method: "PUT",
       headers: {
         "content-type": "application/json",
@@ -1433,7 +1486,7 @@ async function clearAllProtectedPurchases(): Promise<void> {
     const userId = await getTracerUserId();
     const pendingPurchases = await getPendingPurchases();
     if (pendingPurchases.length > 0) {
-      await setPendingPurchases([]);
+      await acknowledgePendingPurchases(pendingPurchases);
       clearedLocalPurchases = true;
       if (dashboardCache) {
         dashboardCache = {
@@ -1446,7 +1499,7 @@ async function clearAllProtectedPurchases(): Promise<void> {
 
     if (!data) {
       const response = await withTimeout(
-        fetch(`${apiBaseUrl}/api/dashboard`, {
+        fetchTracer(`${apiBaseUrl}/api/dashboard`, {
           headers: { "x-tracer-user-id": userId },
         }),
         5_000,
@@ -1467,7 +1520,7 @@ async function clearAllProtectedPurchases(): Promise<void> {
     // sent to the API as DELETE requests.
     for (const purchase of data.purchases.filter((item) => !item.pendingDraftId)) {
       const response = await withTimeout(
-        fetch(`${apiBaseUrl}/api/purchases/${encodeURIComponent(purchase.id)}`, {
+        fetchTracer(`${apiBaseUrl}/api/purchases/${encodeURIComponent(purchase.id)}`, {
           method: "DELETE",
           headers: { "x-tracer-user-id": userId },
         }),
@@ -1564,7 +1617,7 @@ function navigateBack(): void {
   popupMenu.hidden = true;
   menuToggle.setAttribute("aria-expanded", "false");
 
-  if (collectionsView && currentState === 'items' && collectionsView.back()) return;
+  if (currentState === 'items' && collectionsView.back()) return;
 
   if (currentState === "detail") {
     void showProtectedItems();
@@ -1607,7 +1660,7 @@ async function showProtectedItems(options: { force?: boolean } = {}): Promise<vo
     await preferencesReady;
     const [userId, pendingPurchases] = await Promise.all([getTracerUserId(), getPendingPurchases()]);
     const response = await withTimeout(
-      fetch(`${apiBaseUrl}/api/dashboard`, { headers: { "x-tracer-user-id": userId } }),
+      fetchTracer(`${apiBaseUrl}/api/dashboard`, { headers: { "x-tracer-user-id": userId } }),
       5_000,
       "Items request timed out.",
     );
@@ -1641,7 +1694,13 @@ async function showProtectedItems(options: { force?: boolean } = {}): Promise<vo
     if (loadRunId !== itemsLoadRunId || currentState !== "items") {
       return;
     }
-    const pendingPurchases = await getPendingPurchases();
+    const pendingPurchases = await getPendingPurchases().catch(() => null);
+    if (loadRunId !== itemsLoadRunId || currentState !== 'items') return;
+    if (!pendingPurchases) {
+      itemsCount.textContent = '—';
+      renderItemsMessage('Couldn’t load purchases', 'Your offline data has been kept. Try again.', true);
+      return;
+    }
     if (pendingPurchases.length > 0) {
       dashboardCache = mergePendingDashboard({ purchases: [], opportunities: [] }, pendingPurchases);
       renderProtectedItems(dashboardCache, loadRunId);
@@ -1973,7 +2032,7 @@ async function checkDetailPrice(purchase: DashboardPurchase, renderId: number): 
           await withTimeout(new Promise<void>((resolve) => {
             chrome.runtime.sendMessage({ type: "TRACER_FLUSH_PENDING_PURCHASES" }, () => resolve());
           }), 12_000, "Purchase sync timed out.");
-          const synced = await fetch(`${apiBaseUrl}/api/dashboard`, {
+          const synced = await fetchTracer(`${apiBaseUrl}/api/dashboard`, {
             headers, signal: AbortSignal.timeout(10_000),
           });
           if (!synced.ok) throw new Error("Purchase has not synced yet.");
@@ -1987,11 +2046,11 @@ async function checkDetailPrice(purchase: DashboardPurchase, renderId: number): 
           if (!matched) throw new Error("Purchase has not synced yet.");
           target = matched;
         }
-        const response = await fetch(`${apiBaseUrl}/api/purchases/${encodeURIComponent(target.id)}/check-price`, {
+        const response = await fetchTracer(`${apiBaseUrl}/api/purchases/${encodeURIComponent(target.id)}/check-price`, {
           method: "POST", headers, signal: AbortSignal.timeout(15_000),
         });
         if (!response.ok) throw new Error("Price check failed");
-        const dashboard = await fetch(`${apiBaseUrl}/api/dashboard`, {
+        const dashboard = await fetchTracer(`${apiBaseUrl}/api/dashboard`, {
           headers, signal: AbortSignal.timeout(10_000),
         });
         if (!dashboard.ok) throw new Error("Price refresh failed");
@@ -2154,7 +2213,7 @@ async function deleteSelectedPurchase(): Promise<void> {
     await preferencesReady;
     const userId = await getTracerUserId();
     const response = await withTimeout(
-      fetch(`${apiBaseUrl}/api/purchases/${encodeURIComponent(purchaseId)}`, {
+      fetchTracer(`${apiBaseUrl}/api/purchases/${encodeURIComponent(purchaseId)}`, {
         method: "DELETE",
         headers: { "x-tracer-user-id": userId },
       }),
@@ -2195,11 +2254,6 @@ async function deleteSelectedPurchase(): Promise<void> {
   }
 }
 
-async function removePendingPurchase(pendingDraftId: string): Promise<void> {
-  const pending = await getPendingPurchases();
-  await setPendingPurchases(pending.filter((purchase) => purchase.id !== pendingDraftId));
-}
-
 function daysUntil(dateOnly: string): number {
   const now = new Date();
   const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -2219,7 +2273,7 @@ function formatDisplayDate(value: string): string {
     return "Needs review";
   }
 
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(isArabicUI() ? "ar-u-ca-gregory" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -2233,7 +2287,7 @@ function formatShortDate(value: string): string {
     return "Unknown";
   }
 
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(isArabicUI() ? "ar-u-ca-gregory" : "en-GB", {
     day: "2-digit",
     month: "short",
   }).format(date);
@@ -2493,7 +2547,8 @@ async function saveCurrentProduct(): Promise<void> {
     renderSavedProduct(getElement('watchProduct'), savedProduct);
     saveToTracer.textContent = 'Saved';
     saveToTracer.dataset.status = 'saved';
-    watchFeedback.textContent = 'Tracer is now watching this price. Find it in Your items → Saved.';
+    watchFeedback.textContent = 'Find it in Your items → Saved.';
+    void offerSavedChecks();
     window.clearTimeout(savedCelebrationTimer);
     populateSavedConfetti(watchlistConfetti);
     app.dataset.celebrate = 'true';
@@ -2593,7 +2648,7 @@ function renderSavedProduct(
     status.className = 'saved-monitoring-status';
     const outOfStock = item.monitoringStatus === 'out_of_stock' || item.availability === 'out_of_stock';
     const dropped = !outOfStock && item.monitoringStatus === 'price_dropped' && item.priceDropAmount;
-    const monitoringState = !monitoringEnabled
+    const monitoringState = !monitoringEnabled || !savedSyncAllowed
       ? 'off'
       : outOfStock
         ? 'out_of_stock'
@@ -2643,72 +2698,9 @@ function selectSavedImage(offset: -1 | 1): void {
   image.src = selectedImage;
 }
 
-async function showSavedItems(refresh = true): Promise<void> {
-  if (collectionsView) { await collectionsView.showSaved(refresh); return; }
-  const runId = ++itemsLoadRunId;
-  const preserveList = currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true';
-  setItemsSegment(true);
-  renderState('items', 'Your items', '');
-  if (!preserveList) {
-    itemsList.replaceChildren();
-    itemsList.scrollTop = 0;
-    itemsCount.textContent = '…';
-  }
-  try {
-    const items = await watchlistRequest<SavedItem[]>('LIST');
-    if (runId !== itemsLoadRunId || currentState !== 'items') return;
-    savedItemCount = items.length;
-    updateMenuItemsCount();
-    itemsCount.textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
-    if (!items.length) {
-      renderItemsMessage('A place for your maybes.', 'Open Tracer on a product page and choose Save to Tracer.');
-      return;
-    }
-    const orderedItems = items.map(displaySavedPriceDrop).sort((left, right) => {
-      const alertDifference = Number(right.monitoringStatus === 'price_dropped') - Number(left.monitoringStatus === 'price_dropped');
-      return alertDifference || right.savedAt.localeCompare(left.savedAt);
-    });
-    const rows = document.createDocumentFragment();
-    for (const item of orderedItems) {
-      const row = document.createElement('article');
-      row.className = 'saved-row';
-      row.dataset.alert = String(item.monitoringStatus === 'price_dropped');
-      renderSavedProduct(row, item);
-      const footer = document.createElement('footer');
-      const open = document.createElement('a');
-      open.className = 'collection-item-action collection-item-action-open';
-      open.innerHTML = `<span class="collection-action-label">Open item</span>${openItemSvg}`;
-      open.setAttribute('aria-label', 'Open item');
-      open.title = 'Open item';
-      open.href = item.canonicalUrl;
-      open.target = '_blank';
-      open.rel = 'noopener noreferrer';
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'collection-item-action collection-item-action-remove';
-      remove.innerHTML = `<span class="collection-action-label">Remove</span>${removeItemSvg}`;
-      remove.setAttribute('aria-label', `Remove ${item.name} from Saved`);
-      remove.title = 'Remove from Saved';
-      remove.addEventListener('click', () => {
-        remove.disabled = true;
-        void watchlistRequest('REMOVE', {id:item.id}).then(() => showSavedItems()).catch(() => { remove.title = 'Retry removal'; remove.disabled = false; });
-      });
-      footer.append(open, remove);
-      row.append(footer);
-      rows.append(row);
-    }
-    // The list request can finish while someone is scrolling. Capture the
-    // current position immediately before replacing rows, not before await.
-    const scrollTop = preserveList ? itemsList.scrollTop : 0;
-    itemsList.replaceChildren(rows);
-    if (preserveList) itemsList.scrollTop = scrollTop;
-    if (refresh && monitoringEnabled) {
-      void watchlistRequest('MONITOR', { onlyStale: true }).then(() => {
-        if (runId === itemsLoadRunId && currentState === 'items' && savedTab.getAttribute('aria-pressed') === 'true') void showSavedItems(false);
-      }).catch(() => undefined);
-    }
-  } catch {
-    if (runId !== itemsLoadRunId || currentState !== 'items') return;
-    if (!preserveList) renderItemsMessage('Saved items unavailable', 'Select Saved to try again. Your protected purchases are separate.');
-  }
+function showSavedItems(): Promise<void> {
+  return collectionsView.showSaved(true);
 }
+
+localisePopup();
+if (chrome.runtime.id && !collectionsPreviewEnabled) void mountGrowth().catch(() => undefined);

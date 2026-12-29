@@ -52,6 +52,7 @@ interface PopupHarnessOptions {
     purchases: Array<Record<string, unknown>>;
     opportunities: Array<Record<string, unknown>>;
   };
+  dashboardGate?: Promise<void>;
   dashboardFailures?: number;
   priceCheckGate?: Promise<void>;
   priceCheckFails?: boolean;
@@ -107,6 +108,68 @@ describe("extension popup", () => {
     await flushPopup();
     expect(text('itemsList')).toContain('Start a collection');
     expect(text('itemsCount')).toBe('0 collections');
+  });
+
+  it.each(['savedTab', 'collectionsTab'])('ignores a late Purchased response after switching to %s', async tab => {
+    let finish!: () => void;
+    const dashboardGate = new Promise<void>(resolve => { finish = resolve; });
+    await setupPopup({ dashboardGate, dashboardResponse: droppedDashboard() });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+    element<HTMLButtonElement>('protectedTab').click();
+    await flushPopup();
+    expect(text('itemsList')).toContain('Loading purchases');
+    element<HTMLButtonElement>(tab).click();
+    await flushPopup();
+    finish();
+    await flushPopup();
+    expect(text('itemsList')).toContain(tab === 'savedTab' ? 'A place for your maybes' : 'Start a collection');
+    expect(text('itemsList')).not.toContain('Sony');
+  });
+
+  it('warns about a failed saved sync on the next open without changing consent', async () => {
+    await setupPopup({ localValues: { tracerSavedSyncFailed: true, tracerSavedSyncChoice: 'allow' } });
+    await flushPopup();
+    expect(text('syncNotice')).toBe('Sync failed');
+    expect(text('syncExplanation')).toContain('shop before buying');
+    expect(element('savedSyncToggle').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('asks existing customers before the first server sync and lets them withdraw without losing items', async () => {
+    const harness = await setupPopup({
+      localValues: { tracerSavedSyncChoice: undefined },
+      savedItems: [{ id:'bag', name:'Canvas bag', retailer:'Shop', retailerId:'shop',
+        canonicalUrl:'https://shop.example/products/bag', monitoringStatus:'watching', savedPrice:gbp(3000), savedAt:'2026-12-01T12:00:00Z', status:'saved' }],
+    });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+    expect(element('syncChoice').hasAttribute('open')).toBe(true);
+    element<HTMLButtonElement>('keepSavedLocal').click();
+    await flushPopup();
+    expect(harness.localStorageSet).toHaveBeenCalledWith({ tracerSavedSyncChoice: 'local' });
+    expect(text('itemsList')).toContain('Canvas bag');
+    expect(text('itemsList')).toContain('Price watching is off');
+    element<HTMLButtonElement>('savedSyncToggle').click();
+    expect(element('syncChoice').hasAttribute('open')).toBe(true);
+    element<HTMLButtonElement>('allowSavedSync').click();
+    await flushPopup();
+    expect(harness.localStorageSet).toHaveBeenCalledWith({ tracerSavedSyncChoice: 'allow' });
+    expect(element('savedSyncToggle').getAttribute('aria-checked')).toBe('true');
+    element<HTMLButtonElement>('savedSyncToggle').click();
+    await flushPopup();
+    expect(harness.localStorageSet).toHaveBeenCalledWith({ tracerSavedSyncChoice: 'removing' });
+    expect(text('syncNotice')).toBe('Removal pending');
+    expect(text('syncExplanation')).toContain('Checks may continue');
+    expect(text('itemsList')).toContain('Canvas bag');
+    // Simulate another local-only choice while the offline deletion is pending.
+    harness.localStorageSet.mockClear();
+    element<HTMLButtonElement>('savedSyncToggle').click();
+    element<HTMLButtonElement>('keepSavedLocal').click();
+    await flushPopup();
+    expect(harness.localStorageSet).not.toHaveBeenCalledWith({ tracerSavedSyncChoice: 'local' });
+    expect(element('syncChoice').hasAttribute('open')).toBe(false);
   });
 
   it('keeps existing Saved items and Purchased available with Collections in the public extension', async () => {
@@ -359,6 +422,23 @@ describe("extension popup", () => {
     element<HTMLButtonElement>('savedTab').click();
     await flushPopup();
     expect(text('itemsList')).toContain('● Out of stock');
+    expect(harness.tabsCreate).not.toHaveBeenCalled();
+  });
+
+  it('shows one sync warning and retains saved rows on connection errors', async () => {
+    const harness = await setupPopup({ savedItems: [{
+      id: 'beanie', name: 'Blue beanie', retailer: 'ASOS', retailerId: 'store_asos-com', canonicalUrl: 'https://www.asos.com/beanie/prd/1',
+      savedAt: '2026-09-01T00:00:00Z', status: 'saved', savedPrice: gbp(1999), currentPrice: gbp(1999), monitoringStatus: 'watching',
+    }], refreshSavedItems: async () => { throw new Error('offline'); } });
+    await flushPopup();
+    element<HTMLButtonElement>('yourItemsMenu').click();
+    await flushPopup();
+    element<HTMLButtonElement>('savedTab').click();
+    await flushPopup();
+    expect(text('itemsList')).toContain('Blue beanie');
+    expect(text('itemsList')).toContain('£19.99');
+    expect(document.querySelector('.collections-notice')?.textContent).toContain('Couldn’t sync prices');
+    expect(text('itemsList')).not.toContain('Unable to check price');
     expect(harness.tabsCreate).not.toHaveBeenCalled();
   });
 
@@ -1330,7 +1410,7 @@ async function setupPopup(
     onProtectCallback?: (callback: (response: unknown) => void) => void;
   } = {},
 ) {
-  if (options.collectionsPreview) vi.stubEnv('VITE_TRACER_COLLECTIONS_PREVIEW', true);
+  if (options.collectionsPreview) vi.stubEnv('VITE_TRACER_COLLECTIONS_PREVIEW', 'true');
   const { window } = parseHTML(readFileSync(popupPath, "utf8"));
   vi.spyOn(window, "setTimeout").mockImplementation((...args: Parameters<typeof setTimeout>) => {
     const timer = originalSetTimeout(...args);
@@ -1420,6 +1500,7 @@ async function setupPopup(
   const storageSet = vi.fn(async () => undefined);
   const localStore: Record<string, unknown> = {
     tracerUserId: "dev-user",
+    tracerSavedSyncChoice: "allow",
     ...options.localValues,
     ...(options.savedItems ? { tracerWatchlistV1: structuredClone(options.savedItems) } : {}),
     ...(options.pendingPurchases ? { tracerPendingPurchases: options.pendingPurchases } : {}),
@@ -1461,6 +1542,7 @@ async function setupPopup(
       return { ok: true, status: 200 };
     }
     if (url.endsWith("/api/dashboard")) {
+      await options.dashboardGate;
       if (remainingDashboardFailures > 0) {
         remainingDashboardFailures -= 1;
         throw new TypeError("Failed to fetch");
@@ -1546,6 +1628,12 @@ async function setupPopup(
     close: vi.fn(),
   });
 
+  const dialog = window.document.getElementById("syncChoice")!;
+  Object.assign(dialog, {
+    showModal() { dialog.setAttribute('open', ''); },
+    close() { dialog.removeAttribute('open'); },
+  });
+  Object.defineProperty(dialog, 'open', { get: () => dialog.hasAttribute('open') });
   await import("../src/popup");
 
   return {

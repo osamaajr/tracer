@@ -1,5 +1,7 @@
+import { createRecorder } from './growth';
+import { clearSavedWatches, createSyncQueue, syncSavedItems } from './savedSync';
 import { WatchlistRepository, connectAcceptedSavedItems, type AcceptedProtectionResponse } from "./watchlistRepository";
-import { isPrePurchaseCheckoutUrl, type SavedItem, type SavedProduct } from "@tracer/core";
+import { isPrePurchaseCheckoutUrl, type SavedProduct } from "@tracer/core";
 import type { PurchaseDraft } from "@tracer/core";
 import {
   buildPriceDropNotifications,
@@ -9,16 +11,15 @@ import {
   getPendingPurchases,
   queuePendingPurchase,
   samePurchaseDraft,
-  setPendingPurchases,
+  acknowledgePendingPurchases,
   type PendingProtectedPurchase,
 } from "./pendingPurchases";
 import {
   cleanupOrphanedMonitoringTabs,
   cleanupOrphanedMonitoringTab,
-  applySavedProductObservation,
 } from "./savedItemMonitor";
 import { savedMonitorReadyAtKey, shouldRunSavedMonitorAlarm } from "./savedMonitorAlarm";
-import { configuredBaseUrl, defaultApiBaseUrl, collectionsPreviewEnabled } from "./config";
+import { fetchTracer, configuredBaseUrl, defaultApiBaseUrl, collectionsPreviewEnabled } from "./config";
 import { collectionMessage } from './collectionsMessages';
 import { getTracerUserId } from "./identity";
 import { purchaseDraftForUpload, readPurchaseProtection } from "./purchaseProtection";
@@ -103,7 +104,9 @@ let priceDropAlertsEnabledPromise: Promise<boolean> | null = null;
 
 // Session storage survives MV3 worker restarts but clears on browser restart.
 // Register listeners synchronously so Chrome can deliver startup events.
-chrome.runtime.onInstalled.addListener(() => {
+const record = createRecorder(defaultApiBaseUrl);
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details?.reason === 'install') void record('install');
   void Promise.all([ensureSyncAlarm(), resetSavedMonitorAlarm(), cleanupOrphanedMonitoringTabs()]);
   void syncSavedWatchlist().catch(() => undefined);
 });
@@ -131,6 +134,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 chrome.notifications.onClicked.addListener((notificationId) => {
   if (notificationId.startsWith("tracer-price-drop:") || notificationId.startsWith("tracer-saved-drop:")) {
+    if (notificationId.startsWith('tracer-saved-drop:')) void record('reopen');
     void chrome.action.openPopup();
   }
 });
@@ -168,8 +172,12 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'local' && changes.tracerSavedSyncChoice) {
+    void syncSavedWatchlist().catch(() => undefined);
+  }
   if (areaName === "sync" && changes.apiBaseUrl) {
     apiBaseUrlPromise = null;
+    void syncSavedWatchlist().catch(() => undefined);
   }
   if (areaName === "sync" && changes.priceDropAlertsEnabled) {
     priceDropAlertsEnabledPromise = null;
@@ -189,6 +197,12 @@ const monitoringDependencies = {
   createNotification,
 };
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type === 'TRACER_MILESTONE') {
+    if (sender.tab || sender.url !== chrome.runtime.getURL('popup.html') ||
+        !['reopen','allow','stop','reviewed','dismiss'].includes(message.action)) return false;
+    void record(message.action).then(() => respond({ok:true}), () => respond({ok:false}));
+    return true;
+  }
   if (String(message?.type).startsWith('TRACER_COLLECTIONS_')) {
     if (sender.tab || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
     const task = collectionMessage(watchlist, message);
@@ -202,7 +216,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   let task: Promise<unknown>;
   switch (message.type) {
     case 'TRACER_WATCHLIST_LIST': task = watchlist.list(); break;
-    case 'TRACER_WATCHLIST_SAVE': task = watchlist.save(message.product as SavedProduct).then(result => { void syncSavedWatchlist().catch(() => undefined); return result; }); break;
+    case 'TRACER_WATCHLIST_SAVE': task = watchlist.save(message.product as SavedProduct).then(result => { if (!result.duplicate) void record('save'); void syncSavedWatchlist().catch(() => undefined); return result; }); break;
     case 'TRACER_WATCHLIST_REMOVE': task = watchlist.remove(message.id).then(() => { void syncSavedWatchlist().catch(() => undefined); }); break;
     case 'TRACER_WATCHLIST_CLEAR': task = watchlist.clearSaved().then(() => { void syncSavedWatchlist().catch(() => undefined); }); break;
     case 'TRACER_WATCHLIST_MONITOR': task = syncSavedWatchlist(); break;
@@ -423,6 +437,7 @@ async function protectPurchase(purchaseDraft: PurchaseDraft): Promise<unknown> {
 
     const body = (await response.json()) as AcceptedProtectionResponse;
     await connectAcceptedSavedItems(watchlist, body);
+    void syncSavedWatchlist().catch(() => undefined);
     void createNotification({
       id: `tracer-protected:${Date.now()}`,
       title: "Purchase protected",
@@ -514,30 +529,29 @@ function postProtectedPurchase(apiBaseUrl: string, userId: string, purchaseDraft
   });
 }
 
-async function flushPendingPurchases(apiBaseUrl: string, userId: string): Promise<void> {
-  const pending = await getPendingPurchases();
-  if (pending.length === 0) return;
-  const remaining: PendingProtectedPurchase[] = [];
+let pendingUpload: Promise<void> | undefined;
 
+function flushPendingPurchases(apiBaseUrl: string, userId: string): Promise<void> {
+  pendingUpload ??= uploadPendingPurchases(apiBaseUrl, userId).finally(() => { pendingUpload = undefined; });
+  return pendingUpload;
+}
+
+async function uploadPendingPurchases(apiBaseUrl: string, userId: string): Promise<void> {
+  const pending = await getPendingPurchases();
+  const uploaded: PendingProtectedPurchase[] = [];
   for (const purchase of pending) {
     try {
       const response = await postProtectedPurchase(apiBaseUrl, userId, purchase.draft);
-      if (!response.ok) remaining.push(purchase);
-      else {
-        const body = await response.json() as AcceptedProtectionResponse;
-        if ((body.accepted?.length ?? 0) === 0) {
-          remaining.push(purchase);
-        } else {
-          await connectAcceptedSavedItems(watchlist, body);
-        }
-      }
-    } catch {
-      remaining.push(purchase);
-    }
+      if (!response.ok) continue;
+      const body = await response.json() as AcceptedProtectionResponse;
+      if (!body.accepted?.length) continue;
+      await connectAcceptedSavedItems(watchlist, body);
+      uploaded.push(purchase);
+    } catch { /* Leave this purchase queued for the next sync. */ }
   }
-
-  if (remaining.length !== pending.length) {
-    await setPendingPurchases(remaining);
+  if (uploaded.length) {
+    await acknowledgePendingPurchases(uploaded);
+    void syncSavedWatchlist().catch(() => undefined);
   }
 }
 
@@ -642,68 +656,53 @@ async function resetSavedMonitorAlarm(): Promise<void> {
   });
 }
 
-let savedWatchSyncQueue: Promise<unknown> = Promise.resolve();
-
-function syncSavedWatchlist(): Promise<void> {
-  // Serialize syncs so a slower request cannot restore an item that was just
-  // removed. Each queued run reads the latest local list before uploading it.
-  const task = savedWatchSyncQueue.then(runSavedWatchSync, runSavedWatchSync);
-  savedWatchSyncQueue = task.catch(() => undefined);
-  return task;
+async function savedSyncAllowed() {
+  const [local, settings] = await Promise.all([
+    chrome.storage.local.get('tracerSavedSyncChoice'), chrome.storage.sync.get('monitoringEnabled'),
+  ]);
+  return local.tracerSavedSyncChoice === 'allow' && settings.monitoringEnabled !== false;
 }
 
-async function runSavedWatchSync(): Promise<void> {
-  const [items, settings, apiBaseUrl, userId] = await Promise.all([
-    watchlist.list(), chrome.storage.sync.get('monitoringEnabled'), getApiBaseUrl(), getUserId(),
+const syncSavedWatchlist = createSyncQueue(async () => {
+  const { tracerSavedSyncChoice: choice } = await chrome.storage.local.get('tracerSavedSyncChoice');
+  if (choice !== 'allow' && choice !== 'removing') return;
+  const [settings, apiBaseUrl, userId] = await Promise.all([
+    chrome.storage.sync.get('monitoringEnabled'), getApiBaseUrl(), getUserId(),
   ]);
-  const monitoringEnabled = settings.monitoringEnabled !== false;
-  try {
+  const enabled = settings.monitoringEnabled !== false;
+  const send = async (body: string) => {
     const response = await fetchApi(`${apiBaseUrl}/api/saved-watchlist`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', 'x-tracer-user-id': userId },
-      body: JSON.stringify({ monitoringEnabled, items: items.map(item => ({
-        id: item.id, name: item.name, retailer: item.retailer, retailerId: item.retailerId,
-        canonicalUrl: item.canonicalUrl, savedAt: item.savedAt,
-        ...(item.savedPrice ? { savedPrice: item.savedPrice } : {}),
-        ...(item.sku ? { sku: item.sku } : {}),
-        ...(item.externalProductId ? { externalProductId: item.externalProductId } : {}),
-      })) }),
+      body,
     });
     if (!response.ok) throw new Error(`Saved monitoring returned ${response.status}`);
-    const result = await response.json() as { items?: SavedItem[] };
-    if (!Array.isArray(result.items)) throw new Error('Saved monitoring returned invalid data');
-    const local = new Map(items.map(item => [item.id, item]));
-    for (const remote of result.items) {
-      const item = local.get(remote.id);
-      if (!item || item.canonicalUrl !== remote.canonicalUrl) continue;
-      if (remote.monitoringStatus === 'unavailable') {
-        if (monitoringEnabled) await watchlist.updateMonitoring(item.id, { monitoringStatus: 'unavailable' });
-        continue;
-      }
-      if (!remote.lastCheckedAt || !Number.isFinite(Date.parse(remote.lastCheckedAt)) ||
-          item.lastCheckedAt && Date.parse(remote.lastCheckedAt) <= Date.parse(item.lastCheckedAt)) continue;
-      if (!item.savedPrice && remote.savedPrice) {
-        await watchlist.updateMonitoring(item.id, { savedPrice: remote.savedPrice, currentPrice: remote.savedPrice });
-      }
-      await applySavedProductObservation(watchlist, item.id, {
-        name: remote.name, retailer: remote.retailer, retailerId: remote.retailerId,
-        canonicalUrl: remote.canonicalUrl,
-        ...(remote.availability ? { availability: remote.availability } : {}),
-        ...(remote.currentPrice ? { savedPrice: remote.currentPrice } : {}),
-      }, remote.lastCheckedAt, {
-        ...monitoringDependencies,
-        getPriceDropAlertsEnabled: async () => monitoringEnabled && await getPriceDropAlertsEnabled(),
-      });
+    return response.json();
+  };
+  try {
+    await syncChoice();
+    if ((await chrome.storage.local.get('tracerSavedSyncFailed')).tracerSavedSyncFailed) {
+      await chrome.storage.local.set({ tracerSavedSyncFailed: false });
     }
   } catch (error) {
-    if (monitoringEnabled) {
-      for (const item of items) {
-        if (item.monitoringStatus !== 'out_of_stock') await watchlist.updateMonitoring(item.id, { monitoringStatus: 'unavailable' });
-      }
-    }
+    await chrome.storage.local.set({ tracerSavedSyncFailed: true });
     throw error;
   }
-}
+  async function syncChoice() {
+    if (choice === 'removing') {
+      await clearSavedWatches(enabled, send);
+      // Keep deletion pending across offline restarts until the server confirms it.
+      if ((await chrome.storage.local.get('tracerSavedSyncChoice')).tracerSavedSyncChoice === 'removing') {
+        await chrome.storage.local.set({ tracerSavedSyncChoice: 'local' });
+      }
+      return;
+    }
+    await syncSavedItems(watchlist, enabled, async body => {
+      if (enabled && !await savedSyncAllowed()) return { items: [] };
+      return send(body);
+    }, monitoringDependencies, savedSyncAllowed, () => { void record('check'); });
+  }
+});
 
 async function syncMonitoringPreference(): Promise<void> {
   try {
@@ -764,7 +763,7 @@ async function fetchApi(url: string, options: RequestInit): Promise<Response> {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const requestStartedAt = performance.now();
     try {
-      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(local ? 2_000 : 5_000) });
+      const response = await fetchTracer(url, { ...options, signal: AbortSignal.timeout(local ? 2_000 : 5_000) });
       if (backgroundTraceEnabled) {
         console.debug(`[Tracer startup] network ${new URL(url).pathname}: ${(performance.now() - requestStartedAt).toFixed(1)}ms (HTTP ${response.status})`);
       }

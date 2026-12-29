@@ -12,10 +12,24 @@ export interface PendingProtectedPurchase {
 export async function getPendingPurchases(): Promise<PendingProtectedPurchase[]> {
   const stored = await chrome.storage.local.get(pendingPurchasesStorageKey);
   const value = stored[pendingPurchasesStorageKey];
-  return Array.isArray(value) ? value.filter(isPendingPurchase) : [];
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every(isPendingPurchase)) {
+    throw new Error("Pending purchases could not be read. The original queue has been kept.");
+  }
+  return value;
 }
 
-export async function queuePendingPurchase(
+// Popup and service worker share an origin. Hold the lock only during the
+// storage transaction, never across an API request.
+function withPendingLock<T>(operation: () => Promise<T>): Promise<T> {
+  return navigator.locks.request('tracer-pending-purchases', operation);
+}
+
+export function queuePendingPurchase(draft: PurchaseDraft) {
+  return withPendingLock(() => enqueue(draft));
+}
+
+async function enqueue(
   draft: PurchaseDraft,
 ): Promise<{ purchase: PendingProtectedPurchase; created: boolean }> {
   const pending = await getPendingPurchases();
@@ -40,7 +54,27 @@ export async function queuePendingPurchase(
   return { purchase, created: true };
 }
 
-export async function setPendingPurchases(
+export function removePendingPurchase(id: string): Promise<void> {
+  return withPendingLock(async () => {
+    const items = await getPendingPurchases();
+    await setPendingPurchases(items.filter(item => item.id !== id));
+  });
+}
+
+export function acknowledgePendingPurchases(uploaded: PendingProtectedPurchase[]): Promise<void> {
+  const accepted = new Map(uploaded.map(item => [item.id, item]));
+  return withPendingLock(async () => {
+    const items = await getPendingPurchases();
+    const remaining = items.filter(item => {
+      const sent = accepted.get(item.id);
+      // Keep a newly queued purchase or a corrected order total for the next upload.
+      return !sent || sent.queuedAt !== item.queuedAt || JSON.stringify(sent.draft) !== JSON.stringify(item.draft);
+    });
+    if (remaining.length !== items.length) await setPendingPurchases(remaining);
+  });
+}
+
+async function setPendingPurchases(
   pending: PendingProtectedPurchase[],
 ): Promise<void> {
   await chrome.storage.local.set({ [pendingPurchasesStorageKey]: pending });
@@ -53,22 +87,24 @@ export async function savePendingPriceCheck(
   observedAt: string,
   availability: ProductPriceSnapshot["availability"] = "unknown",
 ): Promise<void> {
-  const pending = await getPendingPurchases();
-  const purchase = pending.find((item) => item.id === pendingId);
-  if (!purchase) return;
-  const lineItem = purchase.draft.lineItems[lineIndex];
-  if (!lineItem || lineItem.pricePaid.currency !== price.currency) return;
-  purchase.priceChecks = {
-    ...purchase.priceChecks,
-    [lineIndex]: {
-      price,
-      observedAt,
-      availability,
-      productName: lineItem.productName,
-      ...(lineItem.productUrl ? { productUrl: lineItem.productUrl } : {}),
-    },
-  };
-  await setPendingPurchases(pending);
+  return withPendingLock(async () => {
+    const pending = await getPendingPurchases();
+    const purchase = pending.find((item) => item.id === pendingId);
+    if (!purchase) return;
+    const lineItem = purchase.draft.lineItems[lineIndex];
+    if (!lineItem || lineItem.pricePaid.currency !== price.currency) return;
+    purchase.priceChecks = {
+      ...purchase.priceChecks,
+      [lineIndex]: {
+        price,
+        observedAt,
+        availability,
+        productName: lineItem.productName,
+        ...(lineItem.productUrl ? { productUrl: lineItem.productUrl } : {}),
+      },
+    };
+    await setPendingPurchases(pending);
+  });
 }
 
 export function samePurchaseDraft(left: PurchaseDraft, right: PurchaseDraft): boolean {

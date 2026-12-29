@@ -138,3 +138,14 @@ describe("direct saved-product checks", () => {
     expect(await check).toBeNull();
   });
 });
+
+it('follows a required trailing slash without dropping the selected variant or opening tabs', async () => {
+  const selected = { ...item, canonicalUrl: item.canonicalUrl + '?variant=82' };
+  const fetchImpl = vi.fn().mockResolvedValueOnce(new Response(null, { status: 301,
+    headers: { location: item.canonicalUrl + '/?variant=82&gclid=123' },
+  })).mockResolvedValueOnce(response(productHtml('25.00', 'GBP', item.name, selected.canonicalUrl)));
+  const readOpenProduct = fallback();
+  expect(await checkSavedProductPrice(selected, { fetchImpl, readOpenProduct })).toMatchObject({ canonicalUrl: selected.canonicalUrl });
+  expect(fetchImpl.mock.calls[1]?.[0]).toBe(item.canonicalUrl + '/?variant=82');
+  expect(readOpenProduct).not.toHaveBeenCalled();
+});

@@ -20,9 +20,9 @@ interface Options {
 
 const folderSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const plusSvg = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-export const openItemSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3M15 4h5v5M20 4 10 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const openItemSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3M15 4h5v5M20 4 10 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const addToCollectionSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v4M18 15v6M15 18h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-export const removeItemSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const removeItemSvg = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -80,6 +80,13 @@ export class CollectionsView {
     this.run += 1;
     this.stopHeadingTyping();
     this.pendingHeadingId = null;
+    const heading = this.options.app.querySelector<HTMLElement>('.items-heading h1');
+    if (heading) {
+      heading.removeAttribute('translate');
+      heading.textContent = 'Your items';
+      heading.removeAttribute('aria-label');
+      heading.removeAttribute('title');
+    }
     this.closeModal(false);
     this.toolbar.hidden = true;
     this.notice.hidden = true;
@@ -126,7 +133,11 @@ export class CollectionsView {
       if (refresh && this.options.monitoringEnabled() && view !== 'collections') {
         void this.options.watchlist('MONITOR', { onlyStale: true }).then(() => {
           if (this.visible && run === this.run) this.refresh();
-        }).catch(() => undefined);
+        }).catch(() => {
+          if (this.visible && run === this.run && snapshot.items.length && this.options.monitoringEnabled()) {
+            this.showError(new Error('Couldn’t sync prices. Showing the last saved prices.'));
+          }
+        });
       }
     } catch (error) {
       if (run !== this.run || !this.visible) return;
@@ -177,7 +188,11 @@ export class CollectionsView {
       list.replaceChildren(this.empty(collection ? 'Your collection starts here.' : 'A place for your maybes.', collection ? 'Choose Add items to pick from your Saved list.' : 'Open Tracer on a product page and choose Save to Tracer.'));
       return;
     }
-    list.replaceChildren(...selected.map(item => this.itemRow(item, collection)));
+    const counts = new Map<string, number>();
+    for (const group of collections) {
+      for (const id of group.itemIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    list.replaceChildren(...selected.map(item => this.itemRow(item, counts.get(item.id) ?? 0, collection)));
   }
 
   private renderHeading(allowTyping = false): void {
@@ -186,6 +201,8 @@ export class CollectionsView {
     const view = this.view;
     const collection = typeof view === 'object' ? this.snapshot.collections.find(item => item.id === view.collectionId) : undefined;
     const name = collection?.name ?? (typeof view === 'object' ? 'Collection' : 'Your items');
+    if (collection) heading.setAttribute('translate', 'no');
+    else heading.removeAttribute('translate');
     heading.title = name;
     if (typeof view === 'object' && this.pendingHeadingId === view.collectionId) {
       heading.setAttribute('aria-label', name);
@@ -253,7 +270,8 @@ export class CollectionsView {
     const node = button('', () => { void this.show({ collectionId: collection.id }, true); }, 'collection-card');
     node.setAttribute('aria-label', `${collection.name}, ${collection.itemIds.length} ${collection.itemIds.length === 1 ? 'item' : 'items'}`);
     const preview = element('span', 'collection-cover');
-    const products = this.snapshot.items.filter(item => collection.itemIds.includes(item.id) && item.imageUrl).slice(0, 3);
+    const ids = new Set(collection.itemIds);
+    const products = this.snapshot.items.filter(item => ids.has(item.id) && item.imageUrl).slice(0, 3);
     if (products.length) {
       for (const product of products) {
         const img = element('img');
@@ -270,23 +288,22 @@ export class CollectionsView {
     node.append(preview, copy, element('span', 'collection-chevron', '›'));
     return node;
   }
-  private itemRow(item: SavedItem, collection?: ItemCollection): HTMLElement {
+  private itemRow(item: SavedItem, membershipCount: number, collection?: ItemCollection): HTMLElement {
     const row = element('article', 'saved-row');
     row.dataset.alert = String(item.monitoringStatus === 'price_dropped');
     this.options.renderProduct(row, item);
     const footer = element('footer');
     const open = element('a', 'collection-item-action collection-item-action-open');
     open.innerHTML = `<span class="collection-action-label">Open item</span>${openItemSvg}`;
-    open.setAttribute('aria-label', 'Open item');
+    open.setAttribute('aria-label', `Open item: ${item.name}`);
     open.title = 'Open item';
     open.href = item.canonicalUrl;
     open.target = '_blank';
     open.rel = 'noopener noreferrer';
-    const memberships = this.snapshot.collections.filter(group => group.itemIds.includes(item.id));
     const organise = button('', () => this.membershipDialog(item), 'collection-button collection-item-action collection-item-action-organise');
     organise.innerHTML = `<span class="collection-action-label">Organise</span>${addToCollectionSvg}`;
     organise.setAttribute('aria-label', `Organise ${item.name} into collections`);
-    organise.title = memberships.length ? `Organise · ${memberships.length} ${memberships.length === 1 ? 'collection' : 'collections'}` : 'Organise';
+    organise.title = membershipCount ? `Organise · ${membershipCount} ${membershipCount === 1 ? 'collection' : 'collections'}` : 'Organise';
     organise.dataset.focusKey = item.id;
     const remove = button('', () => {
       remove.disabled = true;
@@ -355,7 +372,7 @@ export class CollectionsView {
     const draw = () => {
       const query = search.value.trim().toLocaleLowerCase();
       const items = this.snapshot.items.filter(item => `${item.name} ${item.retailer}`.toLocaleLowerCase().includes(query));
-      choices.replaceChildren(...items.map(item => this.choice(item.name, item.retailer + (item.currentPrice || item.savedPrice ? ` · ${formatMoney((item.currentPrice ?? item.savedPrice)!)}` : ''), item.id, selected, update, item.imageUrl)));
+      choices.replaceChildren(...items.map(item => this.choice(item.name, item.retailer + (item.currentPrice || item.savedPrice ? ` · ${formatMoney((item.currentPrice ?? item.savedPrice)!)}` : ''), item.id, selected, update, item.imageUrl, true)));
       if (!items.length) choices.append(element('p', 'collection-picker-empty', query ? 'No matching saved items.' : 'Save a product first, then add it here.'));
     };
     search.addEventListener('input', draw);
@@ -401,17 +418,20 @@ export class CollectionsView {
     });
   }
 
-  private choice(name: string, subtitle: string, id: string, selected: Set<string>, change = () => {}, imageUrl?: string): HTMLElement {
+  private choice(name: string, subtitle: string, id: string, selected: Set<string>, change = () => {}, imageUrl?: string, hasProductInfo = false): HTMLElement {
     const label = element('label', 'collection-choice');
     const checkbox = element('input');
     checkbox.type = 'checkbox'; checkbox.value = id; checkbox.checked = selected.has(id);
     checkbox.addEventListener('change', () => { if (checkbox.checked) selected.add(id); else selected.delete(id); change(); });
     if (imageUrl) {
-      const image = element('img'); image.src = imageUrl; image.alt = ''; image.referrerPolicy = 'no-referrer';
+      const image = element('img'); image.loading = 'lazy'; image.src = imageUrl; image.alt = ''; image.referrerPolicy = 'no-referrer';
       image.addEventListener('error', () => { image.hidden = true; });
       label.append(image);
     }
-    const copy = element('span'); copy.append(element('strong', '', name), element('small', '', subtitle));
+    const copy = element('span');
+    const detail = element('small', '', subtitle);
+    if (hasProductInfo) detail.setAttribute('translate', 'no');
+    copy.append(element('strong', '', name), detail);
     label.append(copy, checkbox);
     return label;
   }

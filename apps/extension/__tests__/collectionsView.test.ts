@@ -22,13 +22,15 @@ function setup() {
   const app = document.getElementById('app')!;
   const list = document.getElementById('list')!;
   let enabled = true;
-  const request = vi.fn(async <T>(action: string, payload: Record<string, unknown> = {}): Promise<T> => await collectionMessage(repository, { type: `TRACER_COLLECTIONS_${action}`, ...payload }) as T);
-  const watchlist = vi.fn(async <T>(action: string, payload: Record<string, unknown> = {}): Promise<T> => {
+  const request = vi.fn(async (action: string, payload: Record<string, unknown> = {}) => collectionMessage(repository, { type: `TRACER_COLLECTIONS_${action}`, ...payload }));
+  const watchlist = vi.fn(async (action: string, payload: Record<string, unknown> = {}): Promise<unknown> => {
     if (action === 'REMOVE') await repository.remove(String(payload.id));
-    return undefined as T;
+    return undefined;
   });
   const view = new CollectionsView({ app, list, count: document.getElementById('count')!, savedTab: document.getElementById('saved')! as HTMLButtonElement, collectionsTab: document.getElementById('collections')! as HTMLButtonElement, protectedTab: document.getElementById('protected')! as HTMLButtonElement,
-    request, watchlist, showItems: () => { app.dataset.screen = 'items'; }, renderProduct: (row, item) => { row.append(Object.assign(document.createElement('strong'), { textContent: item.name })); }, displayItem: item => item, updateCount: vi.fn(), monitoringEnabled: () => enabled,
+    request: <T>(action: string, payload?: Record<string, unknown>) => request(action, payload) as Promise<T>,
+    watchlist: <T>(action: string, payload?: Record<string, unknown>) => watchlist(action, payload) as Promise<T>,
+    showItems: () => { app.dataset.screen = 'items'; }, renderProduct: (row, item) => { row.append(Object.assign(document.createElement('strong'), { textContent: item.name })); }, displayItem: item => item, updateCount: vi.fn(), monitoringEnabled: () => enabled,
   });
   const click = (label: string, scope: ParentNode = document) => {
     const target = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === label);

@@ -1,3 +1,4 @@
+import { priceAlert } from './alertCopy';
 import type { SavedProduct, SavedItem } from "@tracer/core";
 import { evaluateSavedPrice, isInternalMonitoringUrl } from "./savedPriceMonitoring";
 import { checkSavedProductPrice } from "./savedProductPriceCheck";
@@ -119,8 +120,7 @@ async function monitorSavedItem(
         if (!await dependencies.getPriceDropAlertsEnabled()) return;
         await dependencies.createNotification({
           id: `tracer-saved-drop:${item.id}:${latest.amountMinor}`,
-          title: "Price drop detected",
-          message: `${item.name} is now ${formatMonitoringMoney(latest)} — ${saving} less.`,
+          ...priceAlert(item.name, formatMonitoringMoney(latest), saving, false),
         });
         // Notification failure is retryable and is not a failed price check.
         await watchlist.updateMonitoring(item.id, { lastNotifiedPrice: latest });

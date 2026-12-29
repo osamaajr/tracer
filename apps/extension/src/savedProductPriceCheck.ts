@@ -1,4 +1,4 @@
-import { extractSavedProduct, extractZaraSavedProduct, frasersProductId, normalizeSavedUrl, type SavedProduct } from "@tracer/core";
+import { matchesSavedIdentity, extractSavedProduct, extractZaraSavedProduct, frasersProductId, normalizeSavedUrl, type SavedProduct } from "@tracer/core";
 import { parseHTML } from "linkedom/worker";
 
 const maxPageBytes = 2_000_000;
@@ -42,8 +42,16 @@ async function requestPage(url: string, expectedUrl: string, fetchImpl: typeof f
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
       if (!location) throw new Error("Missing store redirect destination");
-      url = normalizeSavedUrl(new URL(location, url).href);
+      const target = new URL(location, url);
+      url = normalizeSavedUrl(target.href);
       if (url !== normalizeSavedUrl(expectedUrl)) throw new Error("Store redirected away from saved product");
+      // A validated redirect may require a trailing slash for the HTTP
+      // request, even though both spellings identify the same saved product.
+      if (target.pathname.endsWith('/')) {
+        const next = new URL(url);
+        if (!next.pathname.endsWith('/')) next.pathname += '/';
+        url = next.href;
+      }
       continue;
     }
     if (!response.ok || (response.url && normalizeSavedUrl(response.url) !== normalizeSavedUrl(expectedUrl))) {
@@ -80,27 +88,7 @@ function matchesItem(item: SavedProduct, product: SavedProduct | null): product 
   if (product.savedPrice && (!Number.isSafeInteger(product.savedPrice.amountMinor) || product.savedPrice.amountMinor <= 0)) return false;
   if (item.savedPrice && product.savedPrice && product.savedPrice.currency !== item.savedPrice.currency) return false;
   if (product.retailerId !== item.retailerId) return false;
-  const expected = new URL(normalizeSavedUrl(item.canonicalUrl));
-  const actual = new URL(normalizeSavedUrl(product.canonicalUrl));
-  if (expected.origin !== actual.origin) return false;
-  const frasersId = frasersProductId(expected);
-  const verifiedFrasersProduct = frasersId && frasersProductId(actual) === frasersId && product.externalProductId === frasersId;
-  if (!verifiedFrasersProduct && expected.pathname !== actual.pathname) return false;
-  const legacyGroupSku = verifiedFrasersProduct && item.sku === frasersId;
-  if (item.sku && product.sku && item.sku !== product.sku && !legacyGroupSku) return false;
-  if (item.externalProductId && product.externalProductId && item.externalProductId !== product.externalProductId) return false;
-  // H&M's article URL and SKU identify the same colour even if its displayed
-  // name gains a colour or audience qualifier after the item was saved.
-  if (/(^|\.)hm\.com$/i.test(expected.hostname) && item.sku && product.sku && item.sku === product.sku) return true;
-  // These stores publish a stable product number even when the title and slug
-  // change. Only skip the name comparison for a verified product and colour.
-  if (verifiedFrasersProduct && product.sku && /^\d{8}$/.test(product.sku) && product.sku.startsWith(frasersId)
-    && (!item.sku || legacyGroupSku || item.sku === product.sku)) return true;
-  const words = (name: string) => name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
-  const wanted = words(item.name);
-  const found = words(product.name);
-  const overlap = wanted.filter((word) => found.includes(word)).length;
-  return wanted.length > 0 && found.length > 0 && overlap / wanted.length >= 0.75 && overlap / found.length >= 0.65;
+  return matchesSavedIdentity(item, product);
 }
 
 /** Only read an already loaded, matching user tab; never alter its location. */
@@ -116,11 +104,22 @@ export async function readExistingProductTab(
     try {
       const results = await withTimeout(chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["savedMonitoringCapture.js"] }));
       const captured = results.find((result) => result.frameId === 0)?.result as SavedProduct | null | undefined;
-      const product = captured && options.allowWwwAlias
+      let product = captured && options.allowWwwAlias
         ? { ...captured, canonicalUrl: alignWwwHost(captured.canonicalUrl, url) ?? captured.canonicalUrl }
         : captured;
       const currentTab = await chrome.tabs.get(tab.id);
-      if (currentTab.url === tab.url && matchesItem(item, product ?? null)) return product ?? null;
+      if (currentTab.url !== tab.url) continue;
+      // Only the live tab has independently proven the selected URL. A
+      // colour-neutral canonical there is safe if no other selector is lost.
+      if (product) {
+        const canonical = new URL(normalizeSavedUrl(product.canonicalUrl));
+        const loaded = new URL(normalizeSavedUrl(url));
+        if (canonical.origin === loaded.origin && canonical.pathname === loaded.pathname &&
+            !canonical.search && loaded.search && [...loaded.searchParams.keys()].every(key => /^colou?r$/i.test(key))) {
+          product = { ...product, canonicalUrl: loaded.href };
+        }
+      }
+      if (matchesItem(item, product ?? null)) return product ?? null;
     } catch {
       // Closed or navigated user tabs are left untouched.
     }

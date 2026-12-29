@@ -32,11 +32,28 @@ const chrome = {
   action: { openPopup: async () => {}, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
 };
 const context = vm.createContext({ chrome, URL, URLSearchParams, atob, btoa, AbortSignal, TextDecoder, TextEncoder, Event, Response, setTimeout, clearTimeout, console, crypto: webcrypto, performance,
-  fetch: async (url) => {
+  navigator: { locks: { request: async (_name, run) => run() } },
+  fetch: async (url, options) => {
     calls.push(url);
     if (failure) throw new Error('offline');
-    const n = Number(new URL(url).pathname.match(/bracelet-(\d+)/)?.[1]);
-    return new Response(`<html><head><script type="application/ld+json">${JSON.stringify({ '@type': 'Product', name: `Silver Bracelet ${n}`, url, offers: { price: '25.00', priceCurrency: 'GBP' } })}</script></head><body></body></html>`, { headers: { 'content-type': 'text/html' } });
+    assert.equal(new URL(url).pathname, '/api/saved-watchlist');
+    assert.equal(new URL(url).protocol, 'https:');
+    assert.equal(options.method, 'PUT');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    assert.match(options.headers['x-tracer-user-id'], /^[a-f0-9]{64}$/);
+    const { items, monitoringEnabled } = JSON.parse(options.body);
+    if (local.tracerSavedSyncChoice === 'removing') {
+      assert.equal(monitoringEnabled, true, 'Removing saved watches preserves the purchase preference');
+      assert.deepEqual(items, []);
+      return Response.json({ items: [] });
+    }
+    assert.equal(monitoringEnabled, true);
+    assert.equal(items.length, saved.length);
+    return Response.json({ items: items.map(item => ({
+      ...item, currentPrice: price(2500), lastCheckedAt: '2026-10-09T09:00:00.000Z',
+      monitoringStatus: 'price_dropped', availability: 'in_stock',
+    })) });
   },
 });
 try { new vm.Script(source, { filename: 'release/background.js' }).runInContext(context); }
@@ -53,32 +70,54 @@ const request = () => new Promise((resolve, reject) => {
   if (!handler) return reject(new Error('Missing watchlist message listener'));
   handler({ type: 'TRACER_WATCHLIST_MONITOR' }, { url: chrome.runtime.getURL('popup.html') }, resolve);
 });
+await request();
+assert.equal(calls.length, 0, 'An upgrade must not send existing saves before consent');
+local.tracerSavedSyncChoice = 'local';
+await request();
+assert.equal(calls.length, 0, 'A local-only list must remain private');
+local.tracerSavedSyncChoice = 'allow';
 listeners.alarm[0]({ name: 'TRACER_SAVED_ITEM_MONITOR', scheduledTime: Date.now() });
 await settle(() => local.tracerWatchlistV1.every((item) => item.lastNotifiedPrice?.amountMinor === 2500));
-assert.equal(calls.length, 8);
+assert.equal(calls.length, 1, 'The entire watchlist must sync in one API request');
 assert.equal(alerts.length, 8);
 assert.equal(local.tracerWatchlistV1.length, 8);
 assert.deepEqual(changes, []);
 await request();
 assert.equal(alerts.length, 8, 'Repeated popup checks must not duplicate alerts');
 failure = true;
-await request();
+assert.equal((await request()).ok, false);
+assert.equal(local.tracerSavedSyncFailed, true);
+assert.ok(local.tracerWatchlistV1.every(item => item.monitoringStatus === 'price_dropped'));
+failure = false;
 assert.ok(local.tracerWatchlistV1.every((item) => item.currentPrice.amountMinor === 2500), 'Offline checks must retain verified prices');
 assert.deepEqual(changes, []);
 const beforeStartup = calls.length;
 listeners.startup[0]();
 await new Promise((resolve) => setTimeout(resolve, 5));
-assert.equal(calls.length, beforeStartup, 'Startup must not immediately check all items');
+assert.equal(calls.length, beforeStartup + 1, 'Startup must sync one snapshot');
 listeners.alarm[0]({ name: 'TRACER_SAVED_ITEM_MONITOR', scheduledTime: Date.now() - 3_600_000 });
 await new Promise((resolve) => setTimeout(resolve, 5));
-assert.equal(calls.length, beforeStartup, 'A stale restored alarm must not run');
+assert.equal(calls.length, beforeStartup + 1, 'A stale restored alarm must not run');
 assert.deepEqual(changes, []);
-console.log(JSON.stringify({ bundle: 'release/background.js', savedItems: 8, alarmChecks: 8, alerts: 8, duplicateAlerts: 0, browserMutations: changes.length, offlinePricesPreserved: true, startupAndStaleAlarmSkipped: true }));
+console.log(JSON.stringify({ bundle: 'release/background.js', savedItems: 8, alarmRequests: 1, alerts: 8, duplicateAlerts: 0, browserMutations: changes.length, offlinePricesPreserved: true, startupSynced: true, staleAlarmSkipped: true }));
+
+local.tracerSavedSyncChoice = 'removing';
+failure = true;
+await request();
+assert.equal(local.tracerSavedSyncChoice, 'removing');
+failure = false;
+await request();
+assert.equal(local.tracerSavedSyncChoice, 'local');
+assert.equal(local.tracerSavedSyncFailed, false);
+assert.equal(local.tracerWatchlistV1.length, saved.length, 'Revocation must preserve local saves');
+const afterRemoval = calls.length;
+await request();
+assert.equal(calls.length, afterRemoval);
 
 const captureSource = await readFile(new URL('../apps/extension/release/savedMonitoringCapture.js', import.meta.url), 'utf8');
 const { document } = parseHTML('<html><head><meta property="og:type" content="product"><meta property="og:title" content="Silver Bracelet 0"><meta property="product:price:currency" content="GBP"></head><body><main><h1>Silver Bracelet 0</h1><span data-product-price="25.00">£25</span></main></body></html>');
 const beforeCapture = document.toString();
-const captured = await new vm.Script(captureSource).runInNewContext({ document, location: { href: saved[0].canonicalUrl, hostname: 'shop.example.com' }, URL, performance, AbortSignal });
+const captured = await new vm.Script(captureSource).runInNewContext({ document, location: { href: saved[0].canonicalUrl, hostname: 'shop.example.com' }, URL, URLSearchParams, performance, AbortSignal });
 assert.equal(captured.savedPrice.amountMinor, 2500);
 assert.equal(document.toString(), beforeCapture, 'Existing tab capture must not change the page');
 console.log(JSON.stringify({ existingTabCaptureBundle: true, capturedPriceMinor: captured.savedPrice.amountMinor, pageUnchanged: true, runtimeListenersRequired: false }));

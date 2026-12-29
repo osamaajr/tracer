@@ -1,3 +1,4 @@
+import { priceAlert } from './alertCopy';
 export interface SyncedPriceDrop {
   eventId: string;
   purchaseId: string;
@@ -32,7 +33,6 @@ export function buildPriceDropNotifications(
     .sort((left, right) => left.detectedAt.localeCompare(right.detectedAt))
     .map((drop) => ({
       eventId: drop.eventId,
-      title: "Price drop detected",
-      message: `${drop.productName} is now ${drop.currentPriceDisplay} — ${drop.savingDisplay} less than you paid.`,
+      ...priceAlert(drop.productName, drop.currentPriceDisplay, drop.savingDisplay, true),
     }));
 }
