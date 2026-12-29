@@ -15,7 +15,7 @@ This repository includes the extension, a React landing page, a Fastify API, sha
 | **Product** | Chrome Manifest V3 extension, landing page, and purchase dashboard |
 | **Stack** | TypeScript, React, Vite, Fastify, Vitest, Drizzle schema |
 | **Focus** | Product extraction, price monitoring, safe URL handling, and policy-aware opportunities |
-| **Storage** | Saved items in Chrome storage; protected purchases in a local file for development or PostgreSQL for production |
+| **Storage** | Chrome keeps the Saved list. The API stores synced watches and protected purchases in a local file during development or PostgreSQL in production. |
 
 ## What it does
 
@@ -42,7 +42,7 @@ flowchart LR
 
 | Flow | Source of truth | Price checks | Result |
 | --- | --- | --- | --- |
-| Saved products | Chrome extension storage in one browser profile | Extension checks the saved public product page | Current price and price-drop alert in the extension |
+| Saved products | Chrome extension storage in one browser profile | The API checks public product pages for synced watches | Verified prices and price-drop alerts appear in the extension after sync |
 | Protected purchases | API-backed PostgreSQL in production | API monitoring, with an immediate check available from the extension | Purchase history and, when a verified policy applies, a claim opportunity |
 
 Saving a product does not upload it as a protected purchase. The shopper confirms protection separately after checkout.
@@ -53,7 +53,7 @@ Saving a product does not upload it as a protected purchase. The shopper confirm
 
 **Evidence-based capture.** Retailer-specific adapters run first. Generic extraction falls back to schema.org order/product data and clear page signals. Product identity and same-store URLs are checked before data is saved or fetched.
 
-**Two distinct customer states.** Saved products live locally in Chrome storage. Protected purchases enter the API monitoring flow after explicit confirmation. A saved price drop never becomes a claim opportunity by itself.
+**Two distinct customer states.** Chrome keeps saved products locally and syncs the details needed for background monitoring. Shoppers confirm purchase protection separately after checkout. A saved price drop never becomes a claim opportunity by itself.
 
 **Deterministic monitoring.** HTML fixtures exercise a purchase at its paid price and after a price drop. The same monitoring use case also supports live public product-page checks; fixtures make the core behavior reproducible without relying on a retailer site staying unchanged.
 
@@ -85,10 +85,12 @@ Shared business rules belong in `packages/core` so the browser and server use th
 | Component | Deployment | Update path |
 | --- | --- | --- |
 | Website | [www.tracercart.com](https://www.tracercart.com/) on Vercel | A commit to `main` builds `apps/web`; Vercel Analytics measures website visits |
-| API | `api.tracercart.com` on a separate Vercel project | A commit to `main` builds `apps/api`; Neon PostgreSQL stores protected purchases |
+| API | `api.tracercart.com` on a separate Vercel project | A commit to `main` builds `apps/api`. The API stores synced watches, protected purchases and monitoring history in PostgreSQL. |
 | Extension | [Chrome Web Store](https://chromewebstore.google.com/detail/tracer/dhefgfndmihnonnclclmmjmgnhidgokm) | A customer build is packaged, uploaded, reviewed, and published separately |
 
-The website, API, and extension share source code but have independent release steps. See the [production deployment guide](docs/production-deployment.md) for configuration and release checks.
+**Database transition, 29 December 2026.** Customer data is on Neon Postgres. We have provisioned Supabase Free in London as the migration destination. The switch is pending. Keep the legacy `DATABASE_URL` active until the [migration checks](docs/production-deployment.md#database-migration) pass. The target uses `TRACER_DATABASE_PROVIDER=supabase` and the prefixed Vercel integration variable `TRACER_DB_POSTGRES_URL` in the API project's Production environment only. Keep connection strings out of the website, extension and previews.
+
+The website, API, and extension share source code but have independent release steps. See the [production deployment guide](docs/production-deployment.md) for configuration, recovery and release checks.
 
 ## Run locally
 
@@ -165,7 +167,7 @@ Tests cover extraction, saved-item behavior, monitoring decisions, policy evalua
 ## Current scope
 
 - Product and order capture work best on public HTTPS pages with clear structured data or unambiguous page content. Private, heavily scripted, or bot-protected pages may not provide a checkable price.
-- Saved items are local to one Chrome profile. Protected purchases use a random extension-installation token; account sync and recovery are not available.
+- The Saved list belongs to one Chrome profile. Synced watches and protected purchases use a random installation token. Account sync and recovery are unavailable.
 - Production purchase persistence uses a transactional PostgreSQL JSONB state row. The normalized schema is not yet used by the API.
 - John Lewis is the first verified policy adapter. Other stores can be tracked without implying a refund is available.
 - Chrome Web Store releases go through a separate upload and review process. Pushing code to GitHub does not update the installed extension; see the [extension update checklist](docs/production-deployment.md#extension-update-checklist).

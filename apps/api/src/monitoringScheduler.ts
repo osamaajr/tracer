@@ -1,4 +1,5 @@
 import { runPriceMonitoringCycle, type TracerRepository, type PriceFetcher } from "@tracer/core";
+import { maintenanceEnabled } from "./config";
 
 export interface MonitoringSchedulerOptions {
   repository: TracerRepository;
@@ -9,12 +10,14 @@ export interface MonitoringSchedulerOptions {
 }
 
 export function startMonitoringScheduler(options: MonitoringSchedulerOptions): () => void {
+  if (maintenanceEnabled()) return () => undefined;
   const intervalHours = positiveNumber(options.intervalHours, 12);
   const intervalMs = intervalHours * 60 * 60 * 1_000;
   const log = options.log ?? ((entry) => console.info(JSON.stringify(entry)));
   let running = false;
 
   const runCycle = async (): Promise<void> => {
+    if (maintenanceEnabled()) return;
     if (running) {
       log({ event: "monitoring_skipped", reason: "previous_cycle_running" });
       return;
@@ -24,18 +27,14 @@ export function startMonitoringScheduler(options: MonitoringSchedulerOptions): (
     const startedAt = new Date().toISOString();
     log({ event: "monitoring_started", startedAt });
     try {
-      const summary = await runPriceMonitoringCycle({
+      const { failures, ...counts } = await runPriceMonitoringCycle({
         repository: options.repository,
         priceFetcher: options.priceFetcher,
         now: startedAt,
       });
-      log({ event: "monitoring_finished", startedAt, ...summary });
-    } catch (error) {
-      log({
-        event: "monitoring_failed",
-        startedAt,
-        reason: error instanceof Error ? error.message : "Unknown monitoring failure",
-      });
+      log({ event: "monitoring_finished", startedAt, ...counts, failedProducts: failures.length });
+    } catch {
+      log({ event: "monitoring_failed", startedAt });
     } finally {
       running = false;
     }

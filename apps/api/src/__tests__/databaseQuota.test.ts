@@ -6,7 +6,8 @@ import { PostgresTracerRepository } from '../repositories/postgresTracerReposito
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('postgres', () => ({
-  default: () => Object.assign(query, {
+  default: () => Object.assign((sql: TemplateStringsArray | string, ...values: unknown[]) =>
+    typeof sql === 'string' ? sql : query(sql, ...values), {
     begin: (fn: (sql: typeof query) => Promise<unknown>) => fn(query),
     json: (value: unknown) => value,
     end: async () => undefined,
@@ -102,11 +103,19 @@ it('does not hide malformed state or treat unrelated failures as quota exhaustio
 it('uses one independent data snapshot per authorised dashboard or sync request', async () => {
   const app = await start();
   query.mockResolvedValue([{ state: emptyStore }]);
-  for (const url of ['/api/dashboard', '/api/extension/sync', '/api/dashboard']) {
+  for (const [url, scope, target] of [
+    ['/api/dashboard','dashboard',null],
+    ['/api/extension/sync','sync',null],
+    ['/api/purchases/pur_test/price-history','history','pur_test'],
+    ['/api/dashboard','dashboard',null],
+  ] as const) {
     query.mockClear();
     const r = await app.inject({ method: 'GET', url, headers });
-    expect(r.statusCode).toBe(200);
-    expect(query.mock.calls.filter(([sql]) => /SELECT state FROM tracer_state/.test(sql[0]))).toHaveLength(1);
+    expect(r.statusCode).toBe(target ? 404 : 200);
+    expect(query).toHaveBeenCalledTimes(1);
+    const [sql, ...bindings] = query.mock.calls[0]!;
+    expect(sql.join('?')).toContain('SELECT jsonb_build_object');
+    expect(bindings).toEqual([expect.stringMatching(/^anon_[a-f0-9]{64}$/), scope, target, 'tracer_state']);
   }
 });
 
@@ -118,15 +127,17 @@ const watch = {
 
 function mockState() {
   let state = clone(emptyStore);
-  query.mockImplementation(async (sql: TemplateStringsArray, value?: StoreState) => {
-    if (/SELECT state FROM tracer_state/.test(sql[0]!)) return [{ state: clone(state) }];
-    if (/UPDATE tracer_state SET state/.test(sql[0]!)) state = clone(value!);
+  query.mockImplementation(async (sql: TemplateStringsArray, table: string, value?: StoreState) => {
+    if (/AS pending FROM stored/.test(sql.join('?'))) return [{pending:true}];
+    if (table === 'tracer_state' && /FOR UPDATE/.test(sql.join('?'))) return [{state: JSON.stringify(state)}];
+    if (table === 'tracer_state' && /SELECT state FROM/.test(sql[0]!)) return [{ state: clone(state) }];
+    if (table === 'tracer_state' && /UPDATE .* SET state/.test(sql.join('?'))) state = clone(value!);
     return [];
   });
   return {
     state: () => state,
-    locks: () => query.mock.calls.filter(([sql]) => /FOR UPDATE/.test(sql[0])).length,
-    writes: () => query.mock.calls.filter(([sql]) => /UPDATE tracer_state SET state/.test(sql[0])).length,
+    locks: () => query.mock.calls.filter(([sql]) => /FOR UPDATE/.test(sql.join('?'))).length,
+    writes: () => query.mock.calls.filter(([sql]) => /UPDATE .* SET state/.test(sql.join('?'))).length,
   };
 }
 

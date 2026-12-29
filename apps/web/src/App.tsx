@@ -595,7 +595,7 @@ function PrivacyPage() {
     <SitePage title="Privacy Policy" description="How Tracer handles product, purchase, and settings data." background="plain">
       <article className="policy-document">
         <PolicySection title="About this policy">
-          <p>Last updated 28 December 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
+          <p>Last updated 29 December 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
           <p>Where data-protection law applies, we act as the controller for the personal data described here. This policy reflects the current product and will be updated if that changes.</p>
         </PolicySection>
 
@@ -644,7 +644,9 @@ function PrivacyPage() {
         </PolicySection>
 
         <PolicySection title="Retailers and service providers">
-          <p>Tracer checks public product pages and information displayed by the retailer whose order page you use. Retailers remain responsible for their own sites and privacy practices. Vercel hosts the website and API, including scheduled monitoring, and Neon stores protected-purchase and saved-watchlist data in Postgres. Chrome provides local extension storage and browser notifications. These providers may process information needed to operate their services. We do not sell personal information or share it for advertising; disclosures may occur when required by law or for security. Any business transfer of extension user data requires your explicit prior consent.</p>
+          <p>Tracer checks public product pages and information displayed by the retailer whose order page you use. Retailers remain responsible for their own sites and privacy practices. Vercel hosts the website and API, including scheduled monitoring. Chrome provides local extension storage and browser notifications.</p>
+          <p>As of 29 December 2026, Neon Postgres stores the saved watchlists you sync, protected purchases, price history and related monitoring records. We have set up a Supabase Free database in London for a planned move. During the move, both providers may temporarily hold copies of these records and any aggregate usage counts while we verify the transfer and test recovery. The move does not change what the extension collects or how we use it.</p>
+          <p>These providers may process information needed to operate their services. We do not sell personal information or share it for advertising. We may disclose information when required by law or for security. Any business transfer of extension user data requires your explicit prior consent.</p>
         </PolicySection>
 
         <PolicySection title="International transfers and security">

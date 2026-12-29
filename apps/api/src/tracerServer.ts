@@ -23,7 +23,7 @@ import {
   type SavedItem,
 } from "@tracer/core";
 import { requireAuthenticatedUser } from "./auth";
-import { type ApiConfig, loadConfig } from "./config";
+import { type ApiConfig, loadConfig, maintenanceEnabled } from "./config";
 import { createDevFixturePriceFetcher } from "./devFixturePriceFetcher";
 import { HttpPriceFetcher } from "./httpPriceFetcher";
 import { FileTracerRepository } from "./repositories/fileTracerRepository";
@@ -80,8 +80,18 @@ export async function createTracerServer(
   options: CreateServerOptions = {},
 ): Promise<FastifyInstance> {
   const config = options.config ?? loadConfig();
+  if (config.maintenance || maintenanceEnabled()) {
+    // Never register normal handlers, parse request bodies, log URLs or open
+    // a data store while frozen. Even GET handlers may initialise the schema.
+    const frozen = Fastify({ logger: false, rewriteUrl: () => "/maintenance" });
+    frozen.addHook("onRequest", async (_request, reply) => {
+      return reply.code(503).header("cache-control", "private, no-store")
+        .header("retry-after", "300").send({ error: "maintenance" });
+    });
+    return frozen;
+  }
   const repository = options.repository ?? (config.databaseUrl
-    ? new PostgresTracerRepository(config.databaseUrl)
+    ? new PostgresTracerRepository(config.databaseUrl, config.databaseProvider === "supabase")
     : new FileTracerRepository(config.dataFile));
   const configuredPriceFetcher = options.priceFetcher;
   const livePriceFetcher = configuredPriceFetcher ?? new HttpPriceFetcher();
@@ -113,7 +123,7 @@ export async function createTracerServer(
     app.addHook("onClose", async () => repository.close());
   }
 
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler((error, request, reply) => {
     const message = error instanceof Error ? error.message : "Unknown error";
 
     if (
@@ -127,7 +137,9 @@ export async function createTracerServer(
     }
 
     if (exhaustedQuota(error)) return sendQuotaUnavailable(reply, error);
-    app.log.error(error);
+    // Driver errors may carry query parameters or a failed row. Log the
+    // registered route template only, without the request path or payload.
+    app.log.error({ event: "api_request_failed", method: request.method, route: request.routeOptions.url });
     return reply.code(500).send({ error: "internal_server_error" });
   });
 
@@ -307,7 +319,7 @@ export async function createTracerServer(
 
   app.get("/api/dashboard", async (request) => {
     const user = requireAuthenticatedUser(request, config);
-    const view = repository instanceof PostgresTracerRepository ? await repository.snapshot() : repository;
+    const view = repository instanceof PostgresTracerRepository ? await repository.snapshot(user.id, "dashboard") : repository;
     const purchases = await view.listPurchasesForUser(user.id);
     const monitoring = await view.getMonitoringPreference(user.id);
     const products = await view.listProductsByIds(
@@ -373,7 +385,7 @@ export async function createTracerServer(
     async (request, reply) => {
       const user = requireAuthenticatedUser(request, config);
       const { purchaseId } = purchaseParamsSchema.parse(request.params);
-      const view = repository instanceof PostgresTracerRepository ? await repository.snapshot() : repository;
+      const view = repository instanceof PostgresTracerRepository ? await repository.snapshot(user.id, "history", purchaseId) : repository;
       const purchase = (await view.listPurchasesForUser(user.id))
         .find((candidate) => candidate.id === purchaseId);
       if (!purchase) {
@@ -414,7 +426,7 @@ export async function createTracerServer(
 
   app.get("/api/extension/sync", async (request) => {
     const user = requireAuthenticatedUser(request, config);
-    const view = repository instanceof PostgresTracerRepository ? await repository.snapshot() : repository;
+    const view = repository instanceof PostgresTracerRepository ? await repository.snapshot(user.id, "sync") : repository;
     const purchases = await view.listPurchasesForUser(user.id);
     const opportunities = await view.listOpportunitiesForUser(user.id);
     const actionableOpportunities = opportunities.filter((opportunity) =>
