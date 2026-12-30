@@ -82,6 +82,13 @@ try {
   if (popupHtml === popupSource) throw new Error("Could not replace the popup source entry point.");
   await writeFile(resolve(nextDir, "popup.html"), popupHtml);
 
+  // Exercise the actual customer bundle before it can replace a working release.
+  if (outputName === "release") {
+    const verify = resolve(extensionRoot, "../../scripts/verify-extension-popup.mjs");
+    const result = spawnSync(process.execPath, [verify, "--staged"], { stdio: "inherit" });
+    if (result.status !== 0) throw new Error("The staged extension failed the popup checks.");
+  }
+
   await rm(previousDir, { recursive: true, force: true });
   let hadPreviousBuild = false;
   try {

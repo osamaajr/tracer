@@ -16,7 +16,7 @@
     "test": "vitest run",
     "verify:monitoring": "vitest run apps/extension/__tests__/savedSync.test.ts apps/extension/__tests__/savedItemMonitor.test.ts apps/extension/__tests__/savedPriceMonitoring.test.ts apps/extension/__tests__/savedMonitorAlarm.test.ts",
     "lint": "eslint .",
-    "verify:release": "npm run build:release -w @tracer/extension && node scripts/verify-extension-popup.mjs && node scripts/verify-saved-monitor-no-tabs.mjs && node scripts/verify-product-detection.mjs"
+    "verify:release": "npm run build:release -w @tracer/extension && node scripts/verify-saved-monitor-no-tabs.mjs && node scripts/verify-product-detection.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -43,8 +43,6 @@ function tracerDevPages() {
           relativePath = "extension-states/index.html";
         } else if (pathname.startsWith("/extension-states/")) {
           relativePath = pathname.slice(1);
-        } else if (/^\/tracer-demo-order(?:-[a-z0-9-]+)?\.html$/i.test(pathname)) {
-          relativePath = pathname.slice(1);
         } else if (pathname === "/tracer-price-drop-demo.html" || pathname === "/tracer-price-drop-backpack.svg") {
           relativePath = pathname.slice(1);
         }

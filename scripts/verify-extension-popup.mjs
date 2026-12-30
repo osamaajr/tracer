@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
+import process from 'node:process';
 import { readFile, readdir } from 'node:fs/promises';
 import { setImmediate as settle } from 'node:timers/promises';
 import vm from 'node:vm';
 import { parseHTML } from 'linkedom/worker';
 
 const { URL, URLSearchParams, setTimeout, clearTimeout, performance, console } = globalThis;
-const directory = new URL('../apps/extension/release/', import.meta.url);
+const directory = new URL(process.argv[2] === '--staged'
+  ? '../apps/extension/.release-next/'
+  : '../apps/extension/release/', import.meta.url);
 const read = file => readFile(new URL(file, directory), 'utf8');
 const files = await readdir(directory, { recursive: true });
 const manifest = JSON.parse(await read('manifest.json'));
@@ -24,6 +27,10 @@ for (const file of files) {
 // Run the production popup with an existing installation on an order URL.
 // Even a non-English browser must see only Saved and Collections.
 const { document, window } = parseHTML(await read('popup.html'));
+for (const node of document.querySelectorAll('img[src], link[href], script[src]')) {
+  const path = (node.getAttribute('src') ?? node.getAttribute('href')).replace(/^\//, '');
+  assert.ok(files.includes(path), 'Missing popup asset: ' + path);
+}
 const get = id => document.getElementById(id);
 const item = {
   id:'item', name:'Desk lamp', retailer:'Example', retailerId:'shop',
