@@ -9,8 +9,8 @@ for (const key of ["VITE_TRACER_API_BASE_URL", "VITE_TRACER_DASHBOARD_BASE_URL"]
   }
   process.env[key] = url.href.replace(/\/+$/, "");
 }
-if (process.env.VITE_TRACER_COLLECTIONS_PREVIEW === "1" || process.env.VITE_TRACER_STARTUP_TRACE === "1") {
-  throw new Error("Preview and diagnostic flags cannot be enabled in a customer release");
+if (process.env.VITE_TRACER_STARTUP_TRACE === "1") {
+  throw new Error("Diagnostics cannot be enabled in a customer release");
 }
 if (process.env.VITE_TRACER_SAVED_PRICE_DROP_OVERRIDES &&
     process.env.VITE_TRACER_SAVED_PRICE_DROP_OVERRIDES !== "{}") {

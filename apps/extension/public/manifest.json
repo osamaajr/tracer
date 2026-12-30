@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "__MSG_productName__",
-  "description": "__MSG_summary__",
+  "name": "Tracer — Price Tracker & Price Drop Alerts",
+  "description": "Save products from different shops in one wishlist. Track prices and get price drop alerts. Free, no Tracer account required.",
   "version": "0.1.17",
   "icons": {
     "16": "assets/icons/icon-16.png",
@@ -10,7 +10,7 @@
     "128": "assets/icons/icon-128.png"
   },
   "action": {
-    "default_title": "__MSG_productName__",
+    "default_title": "Tracer — Price Tracker & Price Drop Alerts",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "assets/icons/icon-16.png",
@@ -23,19 +23,6 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://*/*",
-        "http://localhost/*",
-        "http://127.0.0.1/*"
-      ],
-      "js": [
-        "contentScript.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "host_permissions": [
     "http://localhost/*",
     "http://127.0.0.1/*",
@@ -47,6 +34,5 @@
     "notifications",
     "scripting",
     "storage"
-  ],
-  "default_locale": "en_GB"
+  ]
 }

@@ -179,11 +179,9 @@ describe('optional participation', () => {
     refresh();
     expect(document.getElementById('growthOptions')?.hidden).toBe(true);
   });
-  it('uses Arabic notification wording and preserves product and price', () => {
-    vi.stubGlobal('chrome',{i18n:{getUILanguage:()=> 'ar-SA'}});
-    const alert = priceAlert('XS 10','£22','£7',true);
-    expect(alert.title).toBe('انخفض السعر');
-    expect(alert.message).toContain('XS 10');
-    expect(alert.message).toContain('£22');
+  it('keeps notification copy in English and preserves the product and price', () => {
+    expect(priceAlert('XS 10', '£22', '£7')).toEqual({
+      title: 'Price drop detected', message: 'XS 10 is now £22 — £7 less.',
+    });
   });
 });

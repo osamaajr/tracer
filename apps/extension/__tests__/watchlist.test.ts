@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseHTML } from 'linkedom';
-import { extractSavedProduct, extractZaraSavedProduct, findProductPageImages, normalizeSavedUrl, savedMatchesPurchase, InMemoryTracerRepository, protectPurchase, runPriceMonitoringCycle, type SavedProduct, type PurchaseDraft, type PurchaseRecord } from '@tracer/core';
-import { WatchlistRepository, watchlistKey, connectAcceptedSavedItems } from '../src/watchlistRepository';
+import { extractSavedProduct, extractZaraSavedProduct, findProductPageImages, normalizeSavedUrl, type SavedProduct } from '@tracer/core';
+import { WatchlistRepository, watchlistKey } from '../src/watchlistRepository';
 
 const url = 'https://shop.example.com/products/headphones';
 const saved: SavedProduct = {name:'Headphones', retailer:'Shop', retailerId:'store_shop-example-com', canonicalUrl:url};
-const draft: PurchaseDraft = {retailerId:saved.retailerId, retailerName:'Shop', storeHost:'shop.example.com', sourceUrl:'https://shop.example.com/orders/123', purchasedAt:'2026-09-12T10:00:00Z', captureMethod:'generic_schema_org', captureConfidence:'high', lineItems:[{productName:'Headphones', productUrl:url, quantity:1, pricePaid:{amountMinor:34999,currency:'GBP'}}]};
 const productDoc = (product: Record<string, unknown>, extra = '') => parseHTML(`<html><head>${extra}<script type="application/ld+json">${JSON.stringify({'@type':'Product',name:'Headphones',...product})}</script></head><body></body></html>`).document;
 function storageHarness() {
   const data: Record<string, unknown> = {tracerPendingPurchases:[{id:'existing-purchase'}], notifiedPriceDropEventIds:['drop-1']};
@@ -403,37 +402,13 @@ describe('watchlist persistence and isolation', () => {
     expect(Object.keys(data).sort()).toEqual([...Object.keys(before),watchlistKey].sort());
   });
   it('clears every saved item while preserving linked protected items', async () => {
-    const {repository}=storageHarness();
-    const {item}=await repository.save(saved);
+    const {repository,data}=storageHarness();
+    const legacy = {...saved, id:'old-id', status:'protected', protectionId:'pur_123', savedAt:'2026-09-01T00:00:00Z'};
+    data[watchlistKey] = [legacy];
     await repository.save({...saved,name:'Chair',canonicalUrl:'https://shop.example.com/products/chair'});
-    await repository.connect(draft,'pur_123');
     await repository.clearSaved();
     expect(await repository.list()).toEqual([]);
-    expect(await repository.all()).toEqual([expect.objectContaining({id:item.id,status:'protected',protectionId:'pur_123'})]);
-  });
-  it('links a purchased item without deleting original metadata or unrelated saved items', async () => {
-    const {repository,data}=storageHarness();
-    const {item}=await repository.save(saved);
-    await repository.save({...saved,name:'Chair',canonicalUrl:'https://shop.example.com/products/chair'});
-    await repository.connect(draft,'pur_123');
-    expect(await repository.list()).toHaveLength(1);
-    expect((await repository.all()).find(entry=>entry.id===item.id)).toMatchObject({...item,status:'protected',protectionId:'pur_123'});
-    await repository.remove(item.id);
-    expect(await repository.all()).toHaveLength(2);
-    expect(data.tracerPendingPurchases).toEqual([{id:'existing-purchase'}]);
-  });
-  it('does not convert unrelated products or different retailers', async () => {
-    const {repository}=storageHarness();
-    await repository.save(saved);
-    await repository.connect({...draft,retailerId:'other',storeHost:'other.example',lineItems:[{...draft.lineItems[0]!,productUrl:'https://other.example/products/headphones'}]},'pur_other');
-    expect(await repository.list()).toHaveLength(1);
-  });
-  it('matches scoped IDs and SKU, while rejecting conflicting stronger identities', () => {
-    const line = {...draft.lineItems[0]!, productUrl:'https://shop.example.com/new-slug', externalProductId:'123',sku:'S1'};
-    expect(savedMatchesPurchase({...saved,externalProductId:'123'},draft,line)).toBe(true);
-    expect(savedMatchesPurchase({...saved,sku:'S1'},draft,line)).toBe(true);
-    expect(savedMatchesPurchase({...saved,externalProductId:'456'},draft,{...line,productUrl:url})).toBe(false);
-    expect(savedMatchesPurchase({...saved,sku:'S2'},draft,{...line,productUrl:url})).toBe(false);
+    expect(await repository.all()).toEqual([legacy]);
   });
   it('recovers after a failed write without losing later saves', async () => {
     const {storage}=storageHarness();
@@ -444,49 +419,4 @@ describe('watchlist persistence and isolation', () => {
     await repository.save(saved);
     expect(await repository.list()).toHaveLength(1);
   });
-});
-
-
-describe('protection reconciliation', () => {
-  const purchase = {id:'pur_123',retailerId:draft.retailerId,storeHost:draft.storeHost,productUrl:url,productName:saved.name,pricePaid:draft.lineItems[0]!.pricePaid,quantity:1} as PurchaseRecord;
-  it('converts only accepted products, retaining rejected and pending saved items', async () => {
-    const {repository}=storageHarness();
-    await repository.save(saved);
-    await repository.save({...saved,name:'Chair',canonicalUrl:'https://shop.example.com/products/chair'});
-    await connectAcceptedSavedItems(repository,{accepted:[]});
-    expect(await repository.list()).toHaveLength(2);
-    await connectAcceptedSavedItems(repository,{accepted:[{purchase}]});
-    expect((await repository.list()).map(item=>item.name)).toEqual(['Chair']);
-    await connectAcceptedSavedItems(repository,{accepted:[{purchase}]});
-    expect(await repository.all()).toHaveLength(2);
-  });
-  it('does not let watchlist storage failure fail a successful protection', async () => {
-    const {repository,storage}=storageHarness();
-    await repository.save(saved);
-    const broken=new WatchlistRepository({...storage,set:async()=>{throw new Error('disk full');}});
-    await expect(connectAcceptedSavedItems(broken,{accepted:[{purchase}]})).resolves.toBeUndefined();
-    expect(await repository.list()).toHaveLength(1);
-  });
-});
-
-
-it('keeps saved-only items out of real monitoring before and after purchase conversion', async () => {
-  const {repository: watchlist}=storageHarness();
-  const purchases=new InMemoryTracerRepository();
-  await watchlist.save(saved);
-  await watchlist.save({...saved,name:'Chair',canonicalUrl:'https://shop.example.com/products/chair'});
-  const checked: string[]=[];
-  const priceFetcher={fetchCurrentPrice:async (product: {canonicalUrl:string}) => {
-    checked.push(product.canonicalUrl);
-    return {retailerId:draft.retailerId,retailerName:'Shop',storeHost:draft.storeHost,productUrl:url,productName:saved.name,price:{amountMinor:31999,currency:'GBP'},observedAt:'2026-09-13T10:00:00Z',availability:'in_stock' as const};
-  }};
-  await runPriceMonitoringCycle({repository:purchases,priceFetcher,now:'2026-09-13T10:00:00Z'});
-  expect(checked).toEqual([]);
-  const protectedResult=await protectPurchase(purchases,{userId:'watchlist-test',draft,now:draft.purchasedAt});
-  expect(protectedResult.accepted).toHaveLength(1);
-  await connectAcceptedSavedItems(watchlist,protectedResult);
-  expect((await watchlist.list()).map(item=>item.name)).toEqual(['Chair']);
-  await runPriceMonitoringCycle({repository:purchases,priceFetcher,now:'2026-09-13T10:00:00Z'});
-  expect(checked).toEqual([url]);
-  expect(await purchases.listPurchasesForUser('watchlist-test')).toHaveLength(1);
 });

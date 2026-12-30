@@ -8,7 +8,6 @@ interface Options {
   count: HTMLElement;
   savedTab: HTMLButtonElement;
   collectionsTab: HTMLButtonElement;
-  protectedTab: HTMLButtonElement;
   request: <T>(action: string, payload?: Record<string, unknown>) => Promise<T>;
   watchlist: <T>(action: string, payload?: Record<string, unknown>) => Promise<T>;
   showItems: () => void;
@@ -105,7 +104,6 @@ export class CollectionsView {
     this.renderHeading();
     this.options.savedTab.setAttribute('aria-pressed', String(view === 'saved'));
     this.options.collectionsTab.setAttribute('aria-pressed', String(view !== 'saved'));
-    this.options.protectedTab.setAttribute('aria-pressed', 'false');
     const viewport = this.options.list.parentElement!;
     if (view === 'collections') viewport.after(this.toolbar, this.notice);
     else viewport.before(this.toolbar, this.notice);

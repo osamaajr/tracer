@@ -34,8 +34,7 @@ function samePrice(a?: Money, b?: Money) {
 
 type Observation = SavedItem & { lastAttemptedAt?: string };
 
-// The server stores monitoringEnabled as the account-wide preference, including
-// protected purchases. Deleting only saved watches must preserve that preference.
+// Removing watches preserves the account-wide monitoring preference.
 export async function clearSavedWatches(monitoringEnabled: boolean, send: (body: string) => Promise<unknown>) {
   const result = await send(JSON.stringify({ monitoringEnabled, items: [] }));
   if (!result || typeof result !== 'object' || !('items' in result) ||
@@ -124,7 +123,7 @@ export async function syncSavedItems(
     try {
       await notifications.createNotification({
         id: `tracer-saved-drop:${item.id}:${price.amountMinor}`,
-        ...priceAlert(item.name, format.format(price.amountMinor / 100), format.format(saving.amountMinor / 100), false),
+        ...priceAlert(item.name, format.format(price.amountMinor / 100), format.format(saving.amountMinor / 100)),
       });
       delivered.set(item.id, item);
     } catch { /* Retry this alert on the next sync. */ }

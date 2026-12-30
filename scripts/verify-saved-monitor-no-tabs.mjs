@@ -17,6 +17,8 @@ const local = { tracerWatchlistV1: saved };
 const session = { tracerSavedMonitorReadyAt: Date.now() - 1 };
 const storage = (data) => ({ get: async () => structuredClone(data), set: async (update) => Object.assign(data, structuredClone(update)), setAccessLevel: async () => {} });
 const changes = [];
+const clearedAlarms = [];
+const createdAlarms = [];
 const alerts = [];
 const calls = [];
 const forbidden = (name) => async (...args) => { changes.push({ name, args }); throw new Error(`Unexpected browser mutation: ${name}`); };
@@ -24,12 +26,12 @@ let failure = false;
 const chrome = {
   storage: { local: storage(local), session: storage(session), sync: storage({ monitoringEnabled: true, priceDropAlertsEnabled: true }), onChanged: event('storage') },
   runtime: { onInstalled: event('installed'), onStartup: event('startup'), onMessage: event('message'), getURL: (path) => `chrome-extension://test/${path}` },
-  alarms: { onAlarm: event('alarm'), get: async () => undefined, create: async () => {} },
+  alarms: { onAlarm: event('alarm'), clear: async name => clearedAlarms.push(name), create: async name => createdAlarms.push(name) },
   notifications: { onClicked: event('notificationClick'), create: async (...args) => alerts.push(args) },
   tabs: { onRemoved: event('removed'), onUpdated: event('updated'), onActivated: event('activated'), query: async () => [],
     create: forbidden('tabs.create'), update: forbidden('tabs.update'), remove: forbidden('tabs.remove') },
   windows: { create: forbidden('windows.create'), update: forbidden('windows.update') },
-  action: { openPopup: async () => {}, setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
+  action: { openPopup: forbidden('action.openPopup'), setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
 };
 const context = vm.createContext({ chrome, URL, URLSearchParams, atob, btoa, AbortSignal, TextDecoder, TextEncoder, Event, Response, setTimeout, clearTimeout, console, crypto: webcrypto, performance,
   navigator: { locks: { request: async (_name, run) => run() } },
@@ -44,7 +46,7 @@ const context = vm.createContext({ chrome, URL, URLSearchParams, atob, btoa, Abo
     assert.match(options.headers['x-tracer-user-id'], /^[a-f0-9]{64}$/);
     const { items, monitoringEnabled } = JSON.parse(options.body);
     if (local.tracerSavedSyncChoice === 'removing') {
-      assert.equal(monitoringEnabled, true, 'Removing saved watches preserves the purchase preference');
+      assert.equal(monitoringEnabled, true, 'Removing saved watches preserves the account monitoring preference');
       assert.deepEqual(items, []);
       return Response.json({ items: [] });
     }
@@ -70,6 +72,23 @@ const request = () => new Promise((resolve, reject) => {
   if (!handler) return reject(new Error('Missing watchlist message listener'));
   handler({ type: 'TRACER_WATCHLIST_MONITOR' }, { url: chrome.runtime.getURL('popup.html') }, resolve);
 });
+// An old content script may still be present in a tab after an update.
+const inactive = [{ id: 'kept-locally' }];
+local.tracerPendingPurchases = structuredClone(inactive);
+for (const message of ['TRACER_PURCHASE_PAGE_CANDIDATE','TRACER_PROTECT_PURCHASE','TRACER_SYNC_OPPORTUNITIES','TRACER_FLUSH_PENDING_PURCHASES','TRACER_CHECK_PURCHASE_PROTECTION','TRACER_GET_CACHED_PAGE_SCAN']) {
+  for (const listener of listeners.message) {
+    assert.equal(listener({type: message}, {url:chrome.runtime.getURL('popup.html')}, () => assert.fail(message)), false);
+  }
+}
+listeners.installed[0]({reason:'update'});
+listeners.alarm[0]({name:'TRACER_OPPORTUNITY_SYNC', scheduledTime: Date.now()});
+listeners.updated[0](42, {status:'complete'}, {id:42, url:'https://shop.example.com/orders/123'});
+await settle(() => createdAlarms.length > 0);
+assert.deepEqual(clearedAlarms, ['TRACER_OPPORTUNITY_SYNC']);
+assert.deepEqual(createdAlarms, ['TRACER_SAVED_ITEM_MONITOR']);
+assert.deepEqual(local.tracerPendingPurchases, inactive);
+assert.deepEqual(changes, []);
+session.tracerSavedMonitorReadyAt = Date.now() - 1;
 await request();
 assert.equal(calls.length, 0, 'An upgrade must not send existing saves before consent');
 local.tracerSavedSyncChoice = 'local';
@@ -114,6 +133,7 @@ const afterRemoval = calls.length;
 await request();
 assert.equal(calls.length, afterRemoval);
 
+assert.deepEqual(local.tracerPendingPurchases, inactive, 'Legacy local records stay untouched after saved-only sync');
 const captureSource = await readFile(new URL('../apps/extension/release/savedMonitoringCapture.js', import.meta.url), 'utf8');
 const { document } = parseHTML('<html><head><meta property="og:type" content="product"><meta property="og:title" content="Silver Bracelet 0"><meta property="product:price:currency" content="GBP"></head><body><main><h1>Silver Bracelet 0</h1><span data-product-price="25.00">£25</span></main></body></html>');
 const beforeCapture = document.toString();

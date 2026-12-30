@@ -15,17 +15,13 @@ main[data-collections-enabled="true"] .items-segments {
 }
 main[data-collections-enabled="true"] .items-segments::before {
   content:""; position:absolute; inset:4px auto 4px 4px;
-  width:calc((100% - 16px) / 3); border-radius:999px; background:#fff;
+  width:calc(50% - 6px); border-radius:999px; background:#fff;
   box-shadow:0 2px 5px #22231f0a; pointer-events:none;
   transform:translateX(0); transition:transform 280ms cubic-bezier(.22,1,.36,1);
 }
 main[data-collections-enabled="true"] .items-segments:has(#collectionsTab[aria-pressed="true"])::before {
   transform:translateX(calc(100% + 4px));
 }
-main[data-collections-enabled="true"] .items-segments:has(#protectedTab[aria-pressed="true"])::before {
-  transform:translateX(calc(200% + 8px));
-}
-main[data-collections-preview="true"] .items-segments::before { width:calc(50% - 6px); }
 main[data-collections-enabled="true"] .items-segments button {
   position:relative; z-index:1; min-width:0; transition:color 180ms ease;
 }

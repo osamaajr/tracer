@@ -15,7 +15,7 @@ const flush = async () => { for (let n = 0; n < 20; n++) await Promise.resolve()
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function setup() {
-  const { document, window } = parseHTML('<html><body><main id="app"><div class="items-heading"><h1>Your items</h1></div><button id="saved"></button><button id="collections"></button><button id="protected"></button><span id="count"></span><div><div id="list"></div></div></main></body></html>');
+  const { document, window } = parseHTML('<html><body><main id="app"><div class="items-heading"><h1>Your items</h1></div><button id="saved"></button><button id="collections"></button><span id="count"></span><div><div id="list"></div></div></main></body></html>');
   vi.stubGlobal('document', document);
   const data: Record<string, unknown> = { tracerWatchlistV1: structuredClone(items) };
   const repository = new WatchlistRepository({ get: async key => structuredClone({ [key]: data[key] }), set: async value => { Object.assign(data, structuredClone(value)); } });
@@ -27,7 +27,7 @@ function setup() {
     if (action === 'REMOVE') await repository.remove(String(payload.id));
     return undefined;
   });
-  const view = new CollectionsView({ app, list, count: document.getElementById('count')!, savedTab: document.getElementById('saved')! as HTMLButtonElement, collectionsTab: document.getElementById('collections')! as HTMLButtonElement, protectedTab: document.getElementById('protected')! as HTMLButtonElement,
+  const view = new CollectionsView({ app, list, count: document.getElementById('count')!, savedTab: document.getElementById('saved')! as HTMLButtonElement, collectionsTab: document.getElementById('collections')! as HTMLButtonElement,
     request: <T>(action: string, payload?: Record<string, unknown>) => request(action, payload) as Promise<T>,
     watchlist: <T>(action: string, payload?: Record<string, unknown>) => watchlist(action, payload) as Promise<T>,
     showItems: () => { app.dataset.screen = 'items'; }, renderProduct: (row, item) => { row.append(Object.assign(document.createElement('strong'), { textContent: item.name })); }, displayItem: item => item, updateCount: vi.fn(), monitoringEnabled: () => enabled,

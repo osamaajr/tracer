@@ -84,13 +84,7 @@
 
       .topbar,
       .brand,
-      .active-pill,
-      .product-head,
-      .detail-row,
-      .match,
-      .window-card,
-      .summary-status,
-      .privacy-note {
+      .active-pill {
         align-items: center;
         display: flex;
       }
@@ -101,30 +95,12 @@
         padding: 0 14px;
       }
 
-      main[data-screen="protected"] .topbar,
-      main[data-screen="duplicate"] .topbar {
-        padding: 0 12px;
-      }
-
       main[data-screen="detecting"] .topbar,
-      main[data-screen="empty"] .topbar,
-      main[data-screen="incomplete"] .topbar,
-      main[data-screen="error"] .topbar,
-      main[data-screen="detected"] .topbar,
-      main[data-screen="review"] .topbar,
-      main[data-screen="protected"] .topbar,
-      main[data-screen="duplicate"] .topbar {
+      main[data-screen="empty"] .topbar {
         display: flex;
       }
       main[data-screen="items"] .topbar,
-      main[data-screen="detail"] .topbar,
       main[data-screen="settings"] .topbar { display: flex; }
-
-      main[data-screen="detected"] .active-pill,
-      main[data-screen="protected"] .active-pill,
-      main[data-screen="duplicate"] .active-pill {
-        display: none;
-      }
 
       .brand {
         gap: 8px;
@@ -211,22 +187,9 @@
       }
 
       main[data-screen="detecting"] .state-screen,
-      main[data-screen="incomplete"] .state-screen,
-      main[data-screen="error"] .state-screen,
-      main[data-screen="empty"] .idle-screen,
-      main[data-screen="detected"] .detected-screen,
-      main[data-screen="review"] .detected-screen,
-      main[data-screen="protected"] .success-screen,
-      main[data-screen="duplicate"] .success-screen {
+      main[data-screen="empty"] .idle-screen {
         animation: screen-in 210ms ease-out both;
         display: grid;
-      }
-
-      .detected-screen {
-        align-content: start;
-        gap: 14px;
-        justify-items: center;
-        padding: 0;
       }
 
       .idle-screen {
@@ -281,49 +244,6 @@
         max-width: 260px;
       }
 
-      .feature-card {
-        background: rgb(255 253 249 / 82%);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        box-shadow: 0 10px 28px rgb(44 39 32 / 6%);
-        display: grid;
-        gap: 8px;
-        padding: 11px 14px;
-        width: 100%;
-      }
-
-      .feature-row {
-        align-items: center;
-        display: grid;
-        gap: 11px;
-        grid-template-columns: 30px 1fr;
-      }
-
-      .feature-icon {
-        align-items: center;
-        background: #f2eee6;
-        border-radius: 10px;
-        color: #1f1d1a;
-        display: inline-flex;
-        height: 30px;
-        justify-content: center;
-        width: 30px;
-      }
-
-      .feature-row strong {
-        color: #1f1d1a;
-        display: block;
-        font-size: 0.76rem;
-        line-height: 1.15;
-      }
-
-      .feature-row p {
-        color: #5f5b53;
-        font-size: 0.66rem;
-        line-height: 1.25;
-        margin-top: 1px;
-      }
-
       .idle-actions {
         display: grid;
         gap: 9px;
@@ -331,26 +251,11 @@
         width: 100%;
       }
 
-      .how-it-works {
-        align-items: center;
-        display: inline-flex;
-        gap: 5px;
-      }
-
       .idle-divider {
         background: var(--line);
         height: 1px;
         margin-top: 1px;
         width: 100%;
-      }
-
-      .detected-copy,
-      .success-copy {
-        display: grid;
-        gap: 10px;
-        justify-items: center;
-        padding: 0;
-        text-align: center;
       }
 
       h1 {
@@ -361,8 +266,7 @@
         line-height: 1.03;
       }
 
-      .intro,
-      .success-copy p {
+      .intro {
         color: #1f1d1a;
         font-size: 0.91rem;
         font-weight: 450;
@@ -370,28 +274,12 @@
         max-width: 290px;
       }
 
-      .purchase-card,
-      .window-card,
-      .review-panel,
       .settings,
-      .state-panel,
-      .success-summary {
+      .state-panel {
         background: rgb(255 253 249 / 82%);
         border: 1px solid var(--line);
         border-radius: 13px;
         box-shadow: 0 10px 28px rgb(44 39 32 / 6%);
-      }
-
-      .purchase-card {
-        display: grid;
-        gap: 15px;
-        overflow: hidden;
-        padding: 14px 17px 17px;
-        width: 100%;
-      }
-
-      .product-head {
-        padding: 0 14px;
       }
 
       .product-image {
@@ -406,12 +294,6 @@
         width: 78px;
       }
 
-      .success-summary .product-image {
-        flex-basis: 58px;
-        height: 58px;
-        width: 58px;
-      }
-
       .product-image img {
         display: none;
         height: 100%;
@@ -424,51 +306,6 @@
         display: block;
       }
 
-      .product-image[data-has-image="true"] .image-fallback {
-        display: none;
-      }
-
-      .product-image[data-has-image="false"][data-fallback="retailer"] .image-fallback {
-        display: none;
-      }
-
-      .image-fallback-text {
-        color: var(--green);
-        display: none;
-        font-size: 10px;
-        font-weight: 700;
-        gap: 5px;
-        letter-spacing: .02em;
-        line-height: 1.1;
-        max-width: 72px;
-        overflow: hidden;
-        text-align: center;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .product-image[data-has-image="false"][data-fallback="retailer"] .image-fallback-text {
-        align-items: center;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .image-fallback {
-        color: #a19a90;
-        height: 30px;
-        width: 36px;
-      }
-
-      .product-title {
-        display: grid;
-        gap: 7px;
-        min-width: 0;
-      }
-
-      .product-head .product-title {
-        width: 100%;
-      }
-
       h2 {
         color: #1b1b18;
         font-size: 0.96rem;
@@ -479,155 +316,9 @@
         text-overflow: ellipsis;
       }
 
-      .item-subtitle {
-        color: #1f1d1a;
-        display: -webkit-box;
-        font-size: 0.79rem;
-        font-weight: 430;
-        line-height: 1.34;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        overflow: hidden;
-      }
-
       .divider {
         background: var(--line);
         height: 1px;
-      }
-
-      .details,
-      .summary-details {
-        display: grid;
-        gap: 13px;
-      }
-
-      .detail-row {
-        color: #2e2b27;
-        font-size: 0.74rem;
-        justify-content: space-between;
-        min-width: 0;
-      }
-
-      .detail-row dt {
-        color: #27241f;
-        font-weight: 430;
-      }
-
-      .detail-row dd {
-        font-weight: 520;
-        margin: 0;
-        max-width: 190px;
-        min-width: 0;
-        overflow: hidden;
-        text-align: right;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .detail-row[data-visible="false"] {
-        display: none;
-      }
-
-      .match,
-      .summary-status {
-        color: var(--green);
-        font-size: 0.72rem;
-        font-weight: 520;
-        gap: 7px;
-      }
-
-      .match::before,
-      .summary-status::before {
-        background: transparent;
-        border-radius: 0;
-        content: "✓";
-        font-size: 0.82rem;
-        height: auto;
-        line-height: 1;
-        width: auto;
-      }
-
-      .match[data-quality="review"] {
-        color: #8a6d2f;
-      }
-
-      .match[data-quality="review"]::before {
-        color: #c8a24f;
-        content: "•";
-      }
-
-      .url-value {
-        align-items: center;
-        color: #34312c;
-        display: inline-flex;
-        gap: 6px;
-        max-width: 190px;
-        min-width: 0;
-        overflow: visible;
-        text-decoration: none;
-      }
-
-      .url-value span {
-        display: block;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .url-value svg {
-        color: #191916;
-        flex: 0 0 auto;
-        height: 13px;
-        width: 13px;
-      }
-
-      .window-card {
-        gap: 10px;
-        justify-content: space-between;
-        min-height: 67px;
-        padding: 12px 13px;
-        width: 100%;
-      }
-
-      .window-icon {
-        align-items: center;
-        background: #f2eee6;
-        border-radius: 10px;
-        color: #1f1d1a;
-        display: inline-flex;
-        flex: 0 0 auto;
-        height: 30px;
-        justify-content: center;
-        width: 30px;
-      }
-
-      .window-copy {
-        display: grid;
-        flex: 1;
-        gap: 3px;
-        min-width: 0;
-      }
-
-      .window-copy strong {
-        color: #1e1d1a;
-        font-size: 0.78rem;
-        font-weight: 740;
-      }
-
-      .window-copy span {
-        color: #1f1d1a;
-        font-size: 0.74rem;
-      }
-
-      .window-chip {
-        background: var(--green-soft);
-        border-radius: 999px;
-        color: var(--green);
-        flex: 0 0 auto;
-        font-size: 0.68rem;
-        font-weight: 500;
-        padding: 6px 8px;
       }
 
       .actions {
@@ -637,12 +328,7 @@
         width: 100%;
       }
 
-      main[data-screen="detected"] #reviewDetails,
-      main[data-screen="detected"] #maybeLater {
-        display: none;
-      }
-
-      .protect,
+      .save-button,
       .dashboard-cta {
         align-items: center;
         background: linear-gradient(180deg, #252621 0%, #171814 100%);
@@ -656,7 +342,7 @@
         width: 100%;
       }
 
-      .protect[data-loading="true"]::after {
+      .save-button[data-loading="true"]::after {
         animation: spin 760ms linear infinite;
         border: 2px solid rgb(255 255 255 / 34%);
         border-radius: 50%;
@@ -687,14 +373,12 @@
         text-underline-offset: 3px;
       }
 
-      .review-panel,
       .settings {
         display: none;
         gap: 10px;
         padding: 12px;
       }
 
-      .review-panel[data-visible="true"],
       .settings[data-visible="true"] {
         display: grid;
       }
@@ -783,19 +467,6 @@
         width: 86%;
       }
 
-      .success-screen {
-        align-content: start;
-        gap: 16px;
-        padding: 1px 24px 0;
-      }
-
-      .success-hero {
-        display: grid;
-        justify-items: center;
-        min-height: 168px;
-        position: relative;
-      }
-
       .confetti {
         display: none;
         inset: 0;
@@ -821,66 +492,6 @@
         transform: rotate(var(--r));
         width: var(--w, 2px);
         will-change: transform, opacity;
-      }
-
-      .check-icon {
-        align-items: center;
-        background: var(--green-soft);
-        border: 1px solid var(--green-border);
-        border-radius: 50%;
-        color: var(--green);
-        display: inline-flex;
-        height: 54px;
-        justify-content: center;
-        margin-bottom: 15px;
-        margin-top: 24px;
-        width: 54px;
-        position: relative;
-        z-index: 1;
-      }
-
-      .check-icon svg {
-        height: 30px;
-        width: 30px;
-      }
-
-      .success-copy h1 {
-        font-size: 1.9rem;
-        line-height: 1.03;
-      }
-
-      .success-summary {
-        display: grid;
-        gap: 10px;
-        padding: 12px;
-      }
-
-      .summary-status {
-        border-top: 1px solid var(--line);
-        padding-top: 9px;
-      }
-
-      .summary-actions {
-        display: grid;
-      }
-
-      .privacy-note {
-        color: #79736a;
-        font-size: 0.68rem;
-        gap: 8px;
-        justify-content: center;
-        line-height: 1.3;
-        text-align: center;
-      }
-
-      .success-screen .privacy-note {
-        display: none;
-      }
-
-      .privacy-note svg {
-        flex: 0 0 auto;
-        height: 13px;
-        width: 13px;
       }
 
       @keyframes screen-in {
@@ -977,102 +588,6 @@
           transform: translate(var(--tx), var(--ty)) scale(1) rotate(calc(var(--r) + 82deg));
         }
       }
-
-      /* Compact purchase-found card: keep the real flow, but make the popup one glance. */
-      main[data-screen="detected"] .active-pill,
-      main[data-screen="protected"] .active-pill,
-      main[data-screen="duplicate"] .active-pill,
-      .detected-screen .divider,
-      .detected-screen .details,
-      .detected-screen .window-card,
-      .detected-screen .review-panel,
-      .detected-screen #reviewDetails,
-      .detected-screen #maybeLater,
-      .success-summary .summary-details,
-      .success-summary .summary-status {
-        display: none;
-      }
-
-      .detected-screen,
-      .success-screen {
-        align-content: center;
-        gap: 18px;
-        min-height: 270px;
-        padding: 0 20px;
-      }
-
-      .detected-copy,
-      .success-copy {
-        position: relative;
-        z-index: 1;
-        text-align: center;
-      }
-
-      .detected-copy h1,
-      .success-copy h1 {
-        font-size: 1.8rem;
-        line-height: 1.05;
-      }
-
-      .detected-copy .intro,
-      .success-copy p {
-        margin: 12px auto 0;
-        max-width: 250px;
-      }
-
-      .detected-screen .purchase-card,
-      .success-screen .success-summary {
-        background: transparent;
-        border: 0;
-        box-shadow: none;
-        padding: 0;
-        width: 100%;
-      }
-
-      .detected-screen .product-head,
-      .success-screen .product-head {
-        padding: 0;
-        text-align: center;
-      }
-
-      .detected-screen .product-title,
-      .success-screen .product-title {
-        gap: 5px;
-      }
-
-      .detected-screen .product-title h2,
-      .success-screen .product-title h2 {
-        font-size: 1.05rem;
-      }
-
-      .detected-screen .item-subtitle,
-      .success-screen .item-subtitle {
-        color: #25231f;
-      }
-
-      .detected-screen .match {
-        display: none;
-      }
-
-      .detected-screen .actions {
-        margin-top: 4px;
-        width: 100%;
-      }
-
-      .detected-screen .protect {
-        width: 100%;
-      }
-
-      .success-hero {
-        min-height: 126px;
-      }
-
-      .success-summary {
-        width: 100%;
-      }
-
-
-      /* Reference card layout, shared dimensions for found and protected states. */
       body { width: 350px; height: auto; overflow: auto; background: #faf9f6; }
       main { width: 100%; height: auto; min-height: 285px; display: block; padding: 16px; border: 1px solid #eeece7; border-radius: 12px; background: #ffffff; box-shadow: none; overflow: visible; }
       .topbar, main[data-screen] .topbar { height: 32px; padding: 0 8px; margin-bottom: 15px; }
@@ -1086,11 +601,10 @@
       .popup-menu button:last-child { border-bottom: 0; }
       .topbar { position: relative; }
       .popup-back { display: none; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border: 1px solid #e7e6e1; border-radius: 10px; background: #ffffff; color: #343b3e; font-size: 20px; line-height: 1; position: absolute; right: 52px; top: 50%; transform: translateY(-50%); box-shadow: 0 3px 10px #2927200d; }
-      main[data-screen="items"] .popup-back, main[data-screen="detail"] .popup-back { display: inline-flex; }
-      .items-screen, .item-detail-screen { padding: 12px 8px 8px; gap: 16px; }
+      main[data-screen="items"] .popup-back { display: inline-flex; }
+      .items-screen { padding: 12px 8px 8px; gap: 16px; }
       .items-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .items-heading h1 { font: 650 20px/1.15 Arial,sans-serif; letter-spacing: -.45px; white-space: nowrap; }
-      .item-detail-screen h1 { color: #171a18; font: 650 20px/1.2 Arial,sans-serif; letter-spacing: -.45px; overflow-wrap: anywhere; }
       .items-heading span { border-radius: 999px; background: #ececea; padding: 8px 14px; color: #666866; font-size: 14px; line-height: 1; white-space: nowrap; }
       .items-list { display: grid; gap: 10px; max-height: 280px; overflow-y: auto; padding: 1px; }
       .items-message { display: grid; justify-items: center; gap: 5px; padding: 36px 18px 30px; color: #71777b; text-align: center; }
@@ -1126,92 +640,18 @@
       .item-row em { align-self: center; color: var(--green); font-size: 13px; font-style: normal; font-weight: 700; }
       .item-row[data-alert="true"] em { color:var(--price-drop); }
       .item-row i { align-self: center; color: #6b706d; font-size: 23px; font-style: normal; }
-      .detail-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
-      .detail-status { color: var(--green); font-size: 13px; font-weight: 600; }
-      .detail-status[data-alert="true"] { color: var(--price-drop); font-weight: 600; }
-      .detail-status[data-error="true"] { color: #9b3a32; }
-      .detail-status[data-paused="true"] { color: #909493; }
-      .detail-status[data-paused="true"] { color: #909493; }
-      .item-detail-screen { align-content: start; gap: 12px; padding: 4px 2px 16px; }
-      .detail-hero { display: grid; grid-template-columns: 88px minmax(0,1fr); align-items: center; gap: 15px; min-width: 0; }
-      .detail-image-wrap { display: grid; width: 88px; height: 92px; place-items: center; overflow: hidden; border: 1px solid #eeece7; border-radius: 15px; background: #fff; }
-      .detail-image-wrap[hidden] { display: none; }
-      .detail-image-wrap img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
-      .detail-copy { display: grid; min-width: 0; gap: 7px; }
-      .item-detail-screen h1 { margin: 0; color: #191916; font: 400 23px/1.08 Georgia,serif; letter-spacing: -.45px; }
-      .detail-retailer { display: block; width: fit-content; max-width: 100%; overflow: hidden; color: #767b73; font-size: 12px; line-height: 1.35; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-      a.detail-retailer:hover { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
-      .detail-meta { min-height: 32px; padding: 0 1px; }
-      .detail-status { display: flex; align-items: center; gap: 7px; font-size: 12px; }
-      .detail-delete-copy { color: #767b73; font-size: 11px; }
-      .delete-item { width: 32px; height: 32px; flex-basis: 32px; }
-      .detail-price-card { display: grid; grid-template-columns: 1fr 1fr; position: relative; gap: 12px; padding: 14px; border: 1px solid #e8e5de; border-radius: 15px; background: #fff; box-shadow: 0 5px 18px #29272008; }
-      .detail-price-card::after { position: absolute; top: 14px; bottom: 14px; left: 50%; width: 1px; background: #eceae5; content: ""; }
-      .detail-price { display: grid; align-content: start; gap: 5px; min-width: 0; }
-      .detail-price-label { color: #7e847a; font-size: 11px; }
-      .detail-price strong { overflow: hidden; color: #20221f; font-size: 19px; font-weight: 680; letter-spacing: -.35px; text-overflow: ellipsis; white-space: nowrap; }
-      .detail-price small { color: #7e847a; font-size: 10px; line-height: 1.35; }
-      .detail-price--current { padding-left: 8px; }
-      .detail-price-card[data-alert="true"] .detail-price--current strong { color: var(--price-drop); }
-      .detail-price-card[data-error="true"] .detail-price--current strong { color: #a33f36; font-size: 14px; }
-      .detail-actions-card { overflow: hidden; padding: 0 13px; border: 1px solid #e8e5de; border-radius: 15px; background: #fff; box-shadow: 0 3px 12px #29272008; }
-      .detail-action-row,.detail-insight-row { display: flex; min-height: 58px; align-items: center; gap: 11px; }
-      .detail-action-row { border-bottom: 1px solid #efeee9; }
-      .detail-action-row > svg,.detail-insight-row > svg { width: 18px; height: 18px; flex: 0 0 18px; color: #48534f; }
-      .detail-product-link { display: flex; min-height: 58px; align-items: center; gap: 11px; border-bottom: 1px solid #efeee9; color: inherit; text-decoration: none; }
-      .detail-product-link > svg { width: 18px; height: 18px; flex: 0 0 18px; color: #48534f; }
-      .detail-product-link:hover .detail-action-copy strong { color: var(--green); }
-      .detail-product-link:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; border-radius: 8px; }
-      .detail-product-link[hidden] { display: none; }
-      .detail-action-copy { display: grid; min-width: 0; flex: 1; gap: 4px; }
-      .detail-action-copy strong { overflow: hidden; color: #252722; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-      .detail-action-copy small { overflow: hidden; color: #777e7e; font-size: 10px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-      .detail-action-link { display: inline-flex; width: 34px; height: 34px; flex: 0 0 34px; align-items: center; justify-content: center; border: 1px solid #e9e7e1; border-radius: 10px; background: #ffffff; color: #35403c; text-decoration: none; transition: background .15s ease, border-color .15s ease; }
-      .detail-action-link:hover { border-color: #d9ded8; background: var(--green-soft); }
-      .detail-action-link:focus-visible,.detail-action-switch:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-      .detail-action-link svg { width: 16px; height: 16px; }
-      .detail-action-link[hidden] { display: none; }
-      .detail-action-switch { display: inline-flex; width: 42px; height: 25px; flex: 0 0 42px; align-items: center; padding: 2px; border: 0; border-radius: 999px; background: #dfe3da; transition: background .15s ease; }
-      .detail-action-switch > span { width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0002; transition: transform .15s ease; }
-      .detail-action-switch[aria-checked="true"] { background: var(--green); }
-      .detail-action-switch[aria-checked="true"] > span { transform: translateX(17px); }
-      .detail-insight-row { min-height: 49px; }
-      .detail-insight-row > svg { width: 16px; height: 16px; flex-basis: 16px; color: #818886; }
-      .detail-insight-row .detail-action-copy { gap: 0; }
-      .detail-insight-row .detail-action-copy strong { color: #767b73; font-size: 10px; font-weight: 550; }
-      .detail-insight-row .detail-action-copy small { font-size: 9px; }
-      .detail-insight-state { color: #818886; font-size: 10px; white-space: nowrap; }
-      .delete-item { display: inline-flex; flex: 0 0 30px; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid #e8e6e1; border-radius: 8px; background: #ffffff; color: #747b7d; box-shadow: 0 2px 7px #2927200a; }
-      .delete-item svg { width: 15px; height: 15px; }
-      .delete-item:hover { border-color: #e5cbc7; background: #fff8f7; color: #a13f35; }
-      .delete-item:focus-visible { outline: 2px solid #171a18; outline-offset: 2px; }
-      .delete-item:disabled { cursor: wait; opacity: .5; }
-      .item-facts { display: grid; gap: 0; margin: 4px 0 0; padding: 0 14px; border-top: 1px solid #eceae5; }
-      .item-facts div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eceae5; font-size: 12px; }
-      .item-facts dt { color: #858b8c; } .item-facts dd { margin: 0; color: #252722; text-align: right; }
-      main[data-screen="items"] .items-screen, main[data-screen="detail"] .item-detail-screen { animation: screen-in 210ms ease-out both; display: grid; }
-      main[data-screen="items"] .state-screen, main[data-screen="items"] .idle-screen, main[data-screen="items"] .detected-screen, main[data-screen="items"] .success-screen, main[data-screen="detail"] .state-screen, main[data-screen="detail"] .idle-screen, main[data-screen="detail"] .detected-screen, main[data-screen="detail"] .success-screen { display: none; }
+      main[data-screen="items"] .items-screen { animation: screen-in 210ms ease-out both; display: grid; }
+      main[data-screen="items"] .state-screen, main[data-screen="items"] .idle-screen { display: none; }
       .settings-toggle { display: none !important; }
       .settings-toggle svg { width: 20px; height: 20px; }
-      .detected-screen, .success-screen { min-height: 0; padding: 16px 10px 10px; gap: 0; }
-      .detected-copy, .success-copy { gap: 0; }
-      .check-icon { width: 62px; height: 62px; background: var(--green-soft); color: var(--green); border: 0; margin: 0 auto 15px; box-shadow: inset 0 0 0 1px var(--green-border); }
-      .check-icon svg { width: 32px; height: 32px; }
-      .detected-copy h1, .success-copy h1 { font: 400 27px/1.12 Georgia, serif; letter-spacing: -.75px; }
-      .detected-screen .product-title h2, .success-screen .product-title h2 { font: 400 13px/1.35 Arial,sans-serif; margin: 7px auto 0; max-width: 245px; overflow-wrap: anywhere; }
-      .item-subtitle { display: none; }
-      .ready-copy { width: 100%; text-align: center; border-top: 1px solid #eceae5; margin: 20px 0 16px; padding-top: 14px; color: #71777b; font: 400 13px/1.45 Arial,sans-serif; }
-      .detected-screen .actions, .summary-actions { margin: 0; width: 100%; gap: 0; }
-      .protect, .dashboard-cta { min-height: 46px; padding: 11px 6px; border-radius: 8px; background: #181b17; color: white; font: 600 13px/1.3 Arial,sans-serif; box-shadow: 0 3px 8px #00000018; }
-      .success-hero { min-height: 0; } .success-summary { gap: 0; }
-      .success-screen .success-summary { background: transparent; border: 0; box-shadow: none; padding: 0; }
+      .save-button, .dashboard-cta { min-height: 46px; padding: 11px 6px; border-radius: 8px; background: #181b17; color: white; font: 600 13px/1.3 Arial,sans-serif; box-shadow: 0 3px 8px #00000018; }
       .idle-screen { padding: 25px 0 26px; gap: 20px; }
       .idle-illustration { width: 82px; height: 64px; }
       .idle-illustration::before { display: none; }
       .idle-illustration svg { width: 76px; height: 76px; color: var(--green); }
       .idle-copy h1 { font: 600 21px/1.2 Arial,sans-serif; letter-spacing: -.35px; color: #22251f; }
       .idle-copy p { font: 400 14px/1.45 Arial,sans-serif; width: auto; max-width: 245px; color: #6a7066; margin-top: 5px; }
-      .idle-copy p + p, .idle-screen .feature-card, .idle-actions, .idle-divider, .idle-screen .privacy-note { display: none; }
+      .idle-copy p + p, .idle-actions, .idle-divider { display: none; }
       main[data-screen="detecting"] .state-screen { align-content: center; min-height:460px; padding: 0 10px 24px; }
       main[data-screen="detecting"] .state-panel { background: transparent; border: 0; box-shadow: none; gap: 0; min-height: 0; padding: 0; text-align: center; }
       main[data-screen="detecting"] .state-panel strong { display:block; grid-row:2; color:#353630; background:linear-gradient(100deg,#353630 30%,#b6b3a9 48%,#353630 66%); background-size:250% 100%; background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; animation:loading-text-shimmer 2.6s ease-in-out infinite; font-family:Georgia,serif; font-size:31px; font-weight:400; line-height:1.12; letter-spacing:-.8px; margin:0; }
@@ -1392,9 +832,8 @@
       .brand .wordmark-image { width:84px; height:28px; object-fit:contain; transform:translateX(6px); }
       .topbar, main[data-screen] .topbar { height:40px; padding:0 2px; margin-bottom:22px; }
       .menu-toggle,.popup-back,.settings-toggle { border-radius:50%; border-color:var(--line); background:var(--panel); box-shadow:0 3px 12px #27302110; }
-      h1,.items-heading h1,.item-detail-screen h1,.settings-heading h1,.state-panel > strong { font-family:Georgia,serif; font-weight:400; font-size:29px; line-height:1.1; letter-spacing:-.02em; white-space:normal; }
-      .product-title h2 { font-family:inherit; font-size:16px; line-height:1.3; }
-      .product-card,.success-summary,.item-row,.settings-card,.popup-menu,.item-facts { background:var(--panel); border-color:var(--line); border-radius:18px; box-shadow:0 8px 24px #27302108; }
+      h1,.items-heading h1,.settings-heading h1,.state-panel > strong { font-family:Georgia,serif; font-weight:400; font-size:29px; line-height:1.1; letter-spacing:-.02em; white-space:normal; }
+      .product-card,.item-row,.settings-card,.popup-menu { background:var(--panel); border-color:var(--line); border-radius:18px; box-shadow:0 8px 24px #27302108; }
       #settingsPanel { max-height:480px; overflow-y:auto; }
       #syncChoice { background:var(--canvas); color:#171a18; padding:22px; width:318px; max-width:90%; border:1px solid #dedbd4; border-radius:20px; }
       #syncChoice::backdrop { background:rgb(25 29 23 / 32%); }
@@ -1405,10 +844,9 @@
       .settings-cards { gap:12px; }
       .settings-card { padding:18px; }
       .settings-card-copy p { color:#696d65; line-height:1.5; }
-      .protect,.dashboard-cta,.save-review,.maybe-later,.text-action { border-radius:999px; }
-      .protect,.dashboard-cta,.save-review { background:#191b18; color:#ffffff; min-height:44px; }
-      .window-card { background:var(--accent-soft); }
-      .item-row strong,.item-detail-screen h1 { overflow-wrap:anywhere; }
+      .save-button,.dashboard-cta,.save-review,.maybe-later,.text-action { border-radius:999px; }
+      .save-button,.dashboard-cta,.save-review { background:#191b18; color:#ffffff; min-height:44px; }
+      .item-row strong { overflow-wrap:anywhere; }
       .items-list-viewport { --items-scroll-clearance:22px; position:relative; min-width:0; margin-inline-end:calc(-1 * var(--items-scroll-clearance)); }
       .items-list { max-height:350px; padding:2px var(--items-scroll-clearance) 6px 1px; scrollbar-gutter:stable; }
       .items-list-viewport::before,.items-list-viewport::after {
@@ -1555,7 +993,7 @@
         white-space:nowrap;
         width:1px;
       }
-      .watchlist-screen .protect {
+      .watchlist-screen .save-button {
         font-size:15px;
         margin-top:0;
         min-height:48px;
@@ -1567,7 +1005,7 @@
         position:relative;
         width:320px;
       }
-      .save-action-wrap .protect { position:relative; z-index:1; }
+      .save-action-wrap .save-button { position:relative; z-index:1; }
       .watchlist-confetti {
         position:absolute;
         height:140px;
@@ -1604,10 +1042,10 @@
       @media (prefers-reduced-motion:reduce) { .watchlist-confetti { display:none !important; } }
       main[data-celebrate="true"] .watchlist-confetti { transform:none; }
       main[data-celebrate="true"] .watchlist-screen h1 { position:relative; z-index:1; }
-      .watchlist-screen .protect[data-status="ready"]::after { content:'→'; font-size:20px; margin-left:18px; }
-      .watchlist-screen .protect[data-status="saved"]::after { content:'✓'; font-size:17px; margin-left:10px; }
-      .watchlist-screen .protect[data-status="saved"] { background:#deded9; box-shadow:none; color:#777a75; cursor:default; opacity:1; }
-      .watchlist-screen .protect[data-status="existing"] {
+      .watchlist-screen .save-button[data-status="ready"]::after { content:'→'; font-size:20px; margin-left:18px; }
+      .watchlist-screen .save-button[data-status="saved"]::after { content:'✓'; font-size:17px; margin-left:10px; }
+      .watchlist-screen .save-button[data-status="saved"] { background:#deded9; box-shadow:none; color:#777a75; cursor:default; opacity:1; }
+      .watchlist-screen .save-button[data-status="existing"] {
         background:#deded9;
         box-shadow:none;
         color:#777a75;
@@ -1722,370 +1160,12 @@
         .saved-row footer .collection-item-action:hover { transform:none; }
       }
       [hidden] { display:none !important; }
-      /* Purchase confirmation screens share the landing page's pearl cards and editorial type. */
-      main:is([data-screen="detected"], [data-screen="review"], [data-screen="protected"], [data-screen="duplicate"]) {
-        overflow-y: hidden;
-        background: var(--canvas);
-      }
-      .detected-screen, .success-screen { padding: 4px 0 16px; align-content: start; gap: 18px; }
-      .detected-copy h1, .success-copy h1 { font: 400 34px/1.06 Georgia, serif; letter-spacing: -.025em; margin: 0; }
-      .detected-screen .check-icon, .success-screen .check-icon { width: 52px; height: 52px; margin: 0 auto 18px; background: var(--accent-soft); color: var(--accent); box-shadow: none; }
-      .success-screen .check-icon { background: var(--green-soft); color: var(--green); }
-      .detected-screen .check-icon svg, .success-screen .check-icon svg { width: 25px; height: 25px; }
-      .detected-screen .purchase-card, .success-screen .success-summary { background: #fff; border: 1px solid #e6e3dc; border-radius: 20px; padding: 20px; box-shadow: 0 12px 30px #272c3009; }
-      .detected-screen .product-head, .success-screen .product-head { text-align: left; display: block; }
-      .detected-screen .product-title h2, .success-screen .product-title h2 { font: 600 15px/1.4 inherit; font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; margin: 0; max-width: none; text-align: left; }
-      .detected-screen .details, .success-screen .summary-details { display: grid; margin: 14px 0 0; padding-top: 10px; border-top: 1px solid #ece9e2; gap: 8px; }
-      .detected-screen .details .detail-row { display: none; }
-      .detected-screen .details .detail-row:first-child, .detected-screen .details .detail-row:nth-child(2) { display: flex; justify-content: space-between; gap: 16px; }
-      .detected-screen .details dd, .success-screen .summary-details dd { overflow-wrap: anywhere; min-width: 0; }
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) :is(.item-subtitle, .match, .divider, .details, .summary-details, .summary-status) { display: none; }
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) :is(.purchase-card, .success-summary) { padding-block: 18px; }
-      .detected-screen .ready-copy, .success-screen .ready-copy { border: 0; padding: 0; margin: 0; color: #73736d; font: 400 13px/1.55 system-ui, sans-serif; }
-      .detected-screen .protect, .success-screen .dashboard-cta { border-radius: 999px; min-height: 46px; font-family: inherit; box-shadow: none; }
-
-      /* Receipt-led confirmation layout, scaled to the popup width. */
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) { background: var(--canvas); }
-      .detected-screen, .success-screen { align-content: start; gap: 18px; min-height: 0; padding: 6px 22px 22px; }
-      .detected-copy, .success-copy { text-align: center; }
-      .detected-copy h1, .success-copy h1 { font-family: Georgia, serif; font-size: clamp(30px, 8.8vw, 38px); letter-spacing: -.035em; line-height: 1.02; margin: 0; }
-      .purchase-intro { color: #676761; font: 400 13px/1.45 Arial, sans-serif; margin: 10px auto 0; max-width: 290px; }
-      .detected-copy .purchase-intro { color: #8b8b84; font-size: 11px; line-height: 1.4; margin-top: 7px; }
-      .detected-screen .purchase-card, .success-screen .success-summary { background: #fff; border: 1px solid #e5e2dc; border-radius: 18px; box-shadow: 0 10px 28px rgb(39 44 48 / 7%); padding: 18px 20px; width: 100%; }
-      .detected-screen .product-head, .success-screen .product-head { text-align: left; }
-      .detected-screen .product-title h2, .success-screen .product-title h2 { font-size: 15px; line-height: 1.3; text-align: left; }
-      .detected-screen .item-subtitle, .success-screen .item-subtitle { display: block; color: #73736d; font-size: 12px; margin-top: 4px; }
-      .detected-screen .match { display: inline-flex; margin-top: 7px; }
-      .detected-screen .divider, .detected-screen .details, .detected-screen .window-card, .detected-screen .review-panel, .detected-screen #reviewDetails, .detected-screen #maybeLater, .success-summary .summary-details, .success-summary .summary-status { display: block; }
-      .detected-screen .details, .success-screen .summary-details { margin: 16px 0 0; padding-top: 12px; }
-      .detected-screen .details .detail-row, .success-screen .summary-details .detail-row { display: flex; justify-content: space-between; }
-      .detected-screen .details .detail-row:nth-child(n+3) { display: none; }
-      .detected-screen .window-card, .detected-screen .review-panel, .detected-screen #reviewDetails { display: none; }
-      .detected-screen .details .detail-row:nth-child(3) { display: none; }
-      .detected-screen .details .detail-row#productUrlRow { display: none; }
-      .detected-screen > .ready-copy { display: none; }
-      .detected-screen .ready-copy, .success-screen .ready-copy { color: #676761; font: 400 13px/1.45 Arial, sans-serif; }
-      .detected-copy .purchase-intro { color: #777871; font-size: 15px; line-height: 1.5; margin-top: 10px; }
-      .detected-screen { min-height: 500px; justify-content: center; }
-      .detected-screen .purchase-card { min-height: 126px; }
-      .detected-screen .details .detail-row:nth-child(1), .detected-screen .details .detail-row:nth-child(2) { display: flex !important; }
-      .detected-screen .details .detail-row:nth-child(1) dd { color: #20221f; font-size: 18px; font-weight: 700; }
-      .detected-screen .details .detail-row:nth-child(2) dd { color: #676761; font-size: 13px; }
-      .detected-screen .actions, .success-screen .summary-actions { width: 100%; }
-      .detected-screen .protect, .success-screen .dashboard-cta { border-radius: 999px; width: 100%; }
       @media (min-width: 480px) {
         body { width: 460px; }
         main { min-height: 620px; padding: 24px 28px 30px; }
-        .detected-screen, .success-screen { padding: 8px 28px 28px; }
-        .purchase-receipt { height: 250px; width: 270px; margin-bottom: 16px; }
-        .purchase-receipt > img { height: 350px; left: -40px; top: -48px; width: 350px; }
-        .receipt-tick { height: 31px; left: 165px; top: 104px; width: 31px; }
-        .receipt-tick svg { height: 31px; width: 31px; }
-        .detected-copy h1, .success-copy h1 { font-size: 42px; }
-        .purchase-intro { font-size: 16px; }
       }
-
-      .detected-copy h1, .success-copy h1 { font-family: Georgia, serif; font-size: clamp(27px, 8vw, 32px); line-height: 1.1; text-wrap: balance; }
-      .purchase-receipt { display: block; position: relative; width: 160px; height: 146px; margin: 0 auto 12px; overflow: hidden; }
-      .purchase-receipt > img { position: absolute; width: 210px; max-width: none; height: 210px; left: -25px; top: -29px; mix-blend-mode: darken; }
-      .receipt-tick { position: absolute; left: 105px; top: 60px; width: 19px; height: 19px; border-radius: 50%; background: var(--green); display: grid; place-items: center; }
-      .receipt-tick svg { width: 19px; height: 19px; overflow: visible; }
-      .receipt-tick path { fill: none; stroke: white; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-      main[data-screen="protected"] .receipt-tick path, main[data-screen="duplicate"] .receipt-tick path { animation: receipt-tick-reveal .5s .2s ease forwards; }
-      @keyframes receipt-tick-reveal { to { stroke-dashoffset: 0; } }
-      @media (prefers-reduced-motion: reduce) { main[data-screen="protected"] .receipt-tick path, main[data-screen="duplicate"] .receipt-tick path { animation: none; stroke-dashoffset: 0; } }
-
-      /* Purchase-detected layout: give the receipt, summary, and actions room. */
-      main[data-screen="detected"] { min-height:550px; overflow:hidden; }
-      main[data-screen="detected"] .detected-screen {
-        align-content:start;
-        gap:12px;
-        grid-template-rows:auto minmax(106px,1fr) auto;
-        justify-content:stretch;
-        min-height:470px;
-        padding:0 10px 0;
-      }
-      main[data-screen="detected"] .detected-copy { gap:0; }
-      main[data-screen="detected"] .purchase-receipt {
-        height:146px;
-        margin:0 auto 8px;
-        overflow:visible;
-        width:176px;
-      }
-      main[data-screen="detected"] .purchase-receipt > img {
-        height:224px;
-        left:-24px;
-        mix-blend-mode:normal;
-        top:-35px;
-        width:224px;
-      }
-      main:is([data-screen="detected"],[data-screen="protected"],[data-screen="duplicate"]) :is(.detected-screen,.success-screen) { padding-top:0; }
-      main:is([data-screen="detected"],[data-screen="protected"],[data-screen="duplicate"]) .purchase-receipt {
-        height:146px;
-        margin:0 auto 8px;
-        overflow:visible;
-        width:176px;
-      }
-      main:is([data-screen="detected"],[data-screen="protected"],[data-screen="duplicate"]) .purchase-receipt > img {
-        height:224px;
-        left:-24px;
-        mix-blend-mode:normal;
-        top:-35px;
-        width:224px;
-      }
-      main[data-screen="detected"] .receipt-tick { opacity:0; transform:scale(.58); }
-      main[data-screen="detected"] .receipt-tick path { animation:none; stroke-dashoffset:1; }
-      main:is([data-screen="protected"],[data-screen="duplicate"]) .receipt-tick { display:grid; }
-      main[data-screen="protected"] .receipt-tick {
-        animation:receipt-tick-pop .56s cubic-bezier(.2,.9,.25,1.25) forwards;
-        opacity:0;
-        transform:scale(.58);
-      }
-      main[data-screen="protected"] .receipt-tick path { animation:receipt-tick-reveal .44s .16s ease forwards; }
-      main[data-screen="duplicate"] .receipt-tick { opacity:1; transform:scale(1); }
-      main[data-screen="duplicate"] .receipt-tick path { animation:none; stroke-dashoffset:0; }
-      @keyframes receipt-tick-pop {
-        0% { opacity:0; transform:scale(.58); }
-        68% { opacity:1; transform:scale(1.14); }
-        100% { opacity:1; transform:scale(1); }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        main[data-screen="protected"] .receipt-tick { animation:none; opacity:1; transform:scale(1); }
-        main[data-screen="protected"] .receipt-tick path { animation:none; stroke-dashoffset:0; }
-      }
-      main[data-screen="detected"] .detected-copy h1 {
-        font-family:Georgia,serif;
-        font-size:34px;
-        letter-spacing:-.025em;
-        line-height:1;
-      }
-      .protection-data-note { color:#777871; font:12px/1.4 Arial,sans-serif; margin:0; text-align:center; }
-      .protection-data-note a { color:inherit; }
-      main[data-screen="detected"] .purchase-receipt { height:126px; margin-bottom:4px; }
-      main[data-screen="detected"] .purchase-receipt > img { height:204px; width:204px; left:-14px; }
-      main[data-screen="detected"] .detected-copy .purchase-intro {
-        color:#85857f;
-        font:350 14px/1.45 Arial,sans-serif;
-        margin:13px auto 0;
-      }
-      main[data-screen="detected"] .purchase-card {
-        align-items:center;
-        display:grid;
-        grid-template-columns:minmax(0,1fr) auto;
-        min-height:106px;
-        padding:18px;
-      }
-      main[data-screen="detected"] .product-head { grid-column:1; min-width:0; padding:0; transform:translateY(4px); }
-      main[data-screen="detected"] .product-title h2 {
-        color:#22231f;
-        font:650 15px/1.35 Arial,sans-serif;
-        margin:0;
-      }
-      main[data-screen="detected"] .purchase-date-line {
-        color:#999994;
-        display:block;
-        font:350 12px/1.35 Arial,sans-serif;
-        margin:8px 0 0;
-      }
-      main[data-screen="detected"] :is(.item-subtitle,.match,.divider) { display:none; }
-      main[data-screen="detected"] .details {
-        border:0;
-        display:block;
-        grid-column:2;
-        margin:0 0 0 16px;
-        padding:0 0 0 18px;
-        position:relative;
-      }
-      main[data-screen="detected"] .details::before {
-        background:#e5e2dc;
-        content:'';
-        inset:0 auto 0 0;
-        position:absolute;
-        width:1px;
-      }
-      main[data-screen="detected"] .details .detail-row { display:none !important; }
-      main[data-screen="detected"] .details .detail-row:first-child { display:block !important; }
-      main[data-screen="detected"] .details .detail-row:nth-child(2) { display:none !important; }
-      main[data-screen="detected"] .details .detail-row:first-child dt { display:none; }
-      main[data-screen="detected"] .details .detail-row:first-child dd {
-        color:#22231f;
-        font:650 18px/1.2 Arial,sans-serif;
-        white-space:nowrap;
-      }
-      main[data-screen="detected"] .actions { display:grid; gap:10px; margin:0; }
-      main[data-screen="detected"] .protect { min-height:48px; position:relative; }
-      main[data-screen="detected"] .protect::after { content:'→'; font-size:19px; margin-left:18px; }
-      main[data-screen="detected"] #maybeLater {
-        color:#999994;
-        display:block;
-        font:400 12px/1.2 Arial,sans-serif;
-        min-height:28px;
-        text-decoration:underline;
-        text-underline-offset:3px;
-      }
-
-      /* Match the detected screen's frame without stretching the name card. */
-      main[data-screen="duplicate"] { min-height:550px; overflow:hidden; }
-      main[data-screen="duplicate"] .success-screen {
-        align-content:start;
-        gap:14px;
-        grid-template-rows:auto 86px auto auto;
-        justify-content:stretch;
-        min-height:470px;
-        padding:0 10px 10px;
-      }
-      main[data-screen="duplicate"] .success-copy .purchase-intro { margin-top:10px; }
-      main[data-screen="duplicate"] .success-summary {
-        align-content:center;
-        min-height:0;
-        padding:14px 18px;
-      }
-      main[data-screen="duplicate"] .success-summary .product-title h2 {
-        font-size:15px;
-        line-height:1.35;
-      }
-      main[data-screen="duplicate"] .ready-copy {
-        line-height:1.45;
-        margin:0 auto;
-        max-width:270px;
-      }
-      main[data-screen="duplicate"] .summary-actions { margin:0; }
-      main[data-screen="duplicate"] .dashboard-cta { min-height:46px; }
-      main[data-screen="duplicate"] .summary-actions { gap:10px; }
-      .success-screen .summary-actions { gap:10px; }
-      .success-continue-browsing {
-        background:transparent;
-        border:0;
-        border-radius:0;
-        color:#999994;
-        font:400 12px/1.2 Arial,sans-serif;
-        justify-self:center;
-        min-height:28px;
-        padding:0;
-        text-decoration:underline;
-        text-underline-offset:3px;
-        width:auto;
-      }
-      .success-continue-browsing:hover { color:#33352f; }
-
-      /* Confirmation content shares a bounded frame; focusing the CTA must
-         never scroll the logo out of view. Lists and the review form retain
-         their own scrolling behaviour. */
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) {
-        display:flex;
-        flex-direction:column;
-        height:590px;
-        min-height:0;
-        gap:0;
-        overflow:hidden;
-      }
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) .topbar {
-        flex:0 0 40px;
-        margin-bottom:14px;
-      }
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) :is(.detected-screen, .success-screen) {
-        flex:1;
-        min-height:0;
-        flex-direction:column;
-        justify-content:flex-start;
-        gap:14px;
-        padding:0 10px;
-      }
-      main[data-screen="detected"] .detected-screen,
-      main:is([data-screen="protected"], [data-screen="duplicate"]) .success-screen { display:flex; }
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) .purchase-receipt {
-        flex:none;
-        height:116px;
-        margin-bottom:6px;
-      }
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) :is(.success-hero, .detected-copy) {
-        flex:none;
-        min-height:0;
-      }
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) .product-title h2 {
-        display:-webkit-box;
-        -webkit-box-orient:vertical;
-        -webkit-line-clamp:3;
-        overflow:hidden;
-        overflow-wrap:anywhere;
-      }
-      main:is([data-screen="protected"], [data-screen="duplicate"]) .success-summary {
-        flex:none;
-        min-height:0;
-        padding:16px 18px;
-      }
-      main:is([data-screen="detected"], [data-screen="protected"], [data-screen="duplicate"]) :is(.actions, .summary-actions) {
-        flex:none;
-        margin-top:auto;
-      }
-      main[data-screen="review"] { overflow-y:auto; }
-
-      /* Open purchase layout, with natural row heights and warm neutral surfaces. */
-      main[data-screen="detail"] { display:flex; flex-direction:column; gap:0; padding:20px 26px 24px; background:var(--canvas); }
-      main[data-screen="detail"] .topbar { flex:none; margin-bottom:18px; padding:0; }
-      main[data-screen="detail"] :is(.menu-toggle,.popup-back) { border-color:#e5e2dc; background:#ffffff; color:#353630; box-shadow:none; }
-      main[data-screen="detail"] :is(button,a):focus-visible { outline-color:#353630; }
-      main[data-screen="detail"] .item-detail-screen {
-        flex:1; min-height:0; overflow-y:auto; padding:2px 4px 6px;
-        align-content:stretch; gap:16px; grid-template-rows:auto auto minmax(180px,1fr);
-      }
-      .detail-hero { display:grid; grid-template-columns:1fr; gap:10px; min-width:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
-      .detail-hero-main { display:flex; align-items:center; gap:14px; min-width:0; }
-      .detail-hero-main { justify-content:flex-start; }
-      .detail-image-wrap { flex:none; width:60px; height:66px; border:1px solid #e9e5dc; border-radius:12px; background:#fff; }
-      .detail-copy { gap:5px; }
-      .item-detail-screen h1 { color:#24251f; font:400 22px/1.16 Georgia,serif; letter-spacing:-.025em; }
-      .detail-retailer { color:#85857c; font-size:11px; }
-      .detail-meta { min-height:0; padding:0; }
-      .detail-status { display:inline-flex; width:fit-content; min-height:18px; padding:0; border:0; border-radius:0; background:transparent; color:var(--green); font-size:11px; font-weight:600; }
-      .detail-status[data-alert="true"] { color:var(--price-drop); }
-      .detail-status[data-error="true"] { color:#9b3a32; }
-      .detail-status[data-paused="true"] { color:#8a8a80; }
-      .detail-hero .delete-item { width:28px; height:28px; flex:0 0 28px; border:0; border-radius:50%; background:transparent; color:#95958c; box-shadow:none; }
-      .detail-hero .delete-item:hover { background:#f1eae3; color:#9b3a32; }
-      .detail-price-card { display:flex; flex-direction:column; gap:0; padding:14px 0; border:0; border-block:1px solid #e2dfd6; border-radius:0; background:transparent; box-shadow:none; }
-      .detail-price-card::after { display:none; }
-      .detail-price { min-width:0; min-height:0; gap:3px; padding:0; border:0; border-radius:0; background:transparent; }
-      .detail-price-label { color:#85857c; font-size:11px; font-weight:500; }
-      .detail-price strong { color:#24251f; font-weight:500; letter-spacing:-.04em; }
-      .detail-price small { color:#85857c; font-size:10px; line-height:1.4; }
-      .detail-price--current { padding:0 0 12px; }
-      .detail-price--current strong { font:400 36px/1.1 Georgia,serif; white-space:normal; overflow-wrap:anywhere; }
-      #detailCurrentPrice[data-checking="true"] {
-        font:400 31px/1.12 Georgia,serif; letter-spacing:-.8px; color:#353630;
-        background:linear-gradient(100deg,#353630 30%,#b6b3a9 48%,#353630 66%);
-        background-size:250% 100%; background-clip:text; -webkit-background-clip:text;
-        -webkit-text-fill-color:transparent; animation:loading-text-shimmer 2.6s ease-in-out infinite;
-      }
-      .detail-price-card[data-error="true"] .detail-price--current strong { color:#9b3a32; font-size:24px; }
-      .detail-price-card[data-alert="true"] .detail-price--current strong { color:var(--price-drop); }
-      .detail-price--paid { display:grid; grid-template-columns:1fr auto; align-items:center; padding-top:11px; border-top:1px dashed #e2dfd6; }
-      .detail-price--paid strong { grid-column:2; grid-row:1/3; font-size:18px; letter-spacing:-.02em; }
-      .detail-price--paid small { grid-column:1; }
-      .detail-actions-card { display:flex; flex-direction:column; justify-content:space-between; gap:0; min-height:180px; overflow:visible; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
-      .detail-action-row,.detail-insight-row { flex-shrink:0; min-height:54px; gap:12px; padding:9px 0; border:0; border-radius:0; background:transparent; box-shadow:none; }
-      .detail-action-row { order:1; border-bottom:1px solid #e9e5dc; }
-      .detail-insight-row { order:2; }
-      .detail-action-row > svg,.detail-insight-row > svg { width:18px; height:18px; flex-basis:18px; color:#878b7c; }
-      .detail-action-copy { gap:3px; }
-      .detail-action-copy strong { color:#34352e; font-size:12px; font-weight:600; }
-      .detail-action-copy small { overflow:visible; color:#929188; font-size:10px; line-height:1.4; white-space:normal; }
-      .detail-action-switch { width:38px; height:23px; flex-basis:38px; background:#deded6; }
-      .detail-action-switch > span { width:19px; height:19px; }
-      .detail-action-switch[aria-checked="true"] { background:var(--green); }
-      .detail-action-switch[aria-checked="true"] > span { transform:translateX(15px); }
-      .detail-insight-row .detail-action-copy strong { color:#77796e; font-size:11px; font-weight:500; }
-      .detail-insight-row .detail-action-copy small { font-size:10px; }
-      .detail-insight-state { color:#88897e; font-size:10px; font-weight:500; }
-      .detail-product-link { order:3; flex-shrink:0; min-height:50px; margin-top:10px; padding:11px 18px; gap:12px; border:0; border-radius:999px; background:#24251f; color:#ffffff; box-shadow:none; }
-      .detail-product-link > svg { display:none; }
-      .detail-product-link .detail-action-copy strong,.detail-product-link:hover .detail-action-copy strong { color:#ffffff; font-size:12px; }
-      .detail-product-link .detail-action-copy small { color:#c5c5b9; font-size:10px; }
-      .detail-product-link:hover { background:#3b3d32; }
-      .detail-action-link { width:22px; height:22px; flex-basis:22px; border:0; border-radius:0; background:transparent; color:#ffffff; }
     </style>
     <link rel="stylesheet" href="assets/collections.css" />
-  <link rel="stylesheet" href="/assets/arabic.css">
     <link rel="stylesheet" href="/assets/growth.css">
   </head>
   <body>
@@ -2120,7 +1200,7 @@
         <div id="watchProduct" class="saved-product"></div>
         <p id="watchFeedback" class="saved-hint" role="status"></p>
         <div class="save-action-wrap">
-          <button id="saveToTracer" class="protect" type="button" data-status="ready">Save to Tracer</button>
+          <button id="saveToTracer" class="save-button" type="button" data-status="ready">Save to Tracer</button>
         </div>
         <div class="watchlist-actions">
           <button id="viewSaved" class="maybe-later" type="button">View saved items</button>
@@ -2129,65 +1209,13 @@
       </section>
       <section class="screen items-screen" aria-label="Your items">
         <div class="items-heading"><h1>Your items</h1><span id="itemsCount">0 items</span></div>
-        <div class="items-segments" aria-label="Item type"><button id="savedTab" type="button" aria-pressed="false">Saved</button><button id="collectionsTab" type="button" aria-pressed="false">Collections</button><button id="protectedTab" type="button" aria-pressed="true">Purchased</button></div>
+        <div class="items-segments" aria-label="Item type">
+          <button id="savedTab" type="button" aria-pressed="true">Saved</button>
+          <button id="collectionsTab" type="button" aria-pressed="false">Collections</button>
+        </div>
         <div class="items-list-viewport" id="itemsListViewport">
           <div class="items-list" id="itemsList"></div>
         </div>
-      </section>
-
-      <section class="screen item-detail-screen" aria-label="Purchase details">
-        <div class="detail-hero">
-          <div class="detail-hero-main">
-            <div class="detail-image-wrap" id="detailImageWrap" hidden>
-              <img id="detailImage" alt="" decoding="async" referrerpolicy="no-referrer">
-            </div>
-            <div class="detail-copy">
-              <h1 id="detailName">Purchase details</h1>
-              <span class="detail-retailer" id="detailRetailerText" hidden></span>
-            </div>
-          </div>
-          <div class="detail-meta">
-            <div class="detail-status" id="detailStatus">● Watching</div>
-            <button class="delete-item" id="deleteItem" type="button" aria-label="Stop watching this item" title="Stop watching this item">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
-          </div>
-        </div>
-        <section class="detail-price-card" id="detailPriceCard" aria-label="Purchase price">
-          <div class="detail-price detail-price--current">
-            <span class="detail-price-label">Current price</span>
-            <strong id="detailCurrentPrice" aria-live="polite">—</strong>
-            <small id="detailPriceNote">Tracer checks this item automatically.</small>
-          </div>
-          <div class="detail-price detail-price--paid">
-            <span class="detail-price-label" id="detailPaidLabel">Item price</span>
-            <strong id="detailPaid">—</strong>
-            <small id="detailPaidDate"></small>
-          </div>
-        </section>
-        <section class="detail-actions-card" aria-label="Item actions">
-          <div class="detail-action-row">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="detail-action-copy"><strong>Price alerts</strong><small id="detailAlertCopy">Get notified when Tracer finds a lower price.</small></span>
-            <button class="detail-action-switch" id="detailAlertsSwitch" type="button" role="switch" aria-checked="true" aria-label="Price drop alerts">
-              <span aria-hidden="true"></span>
-            </button>
-          </div>
-          <a class="detail-product-link" id="detailProductAction" target="_blank" rel="noopener noreferrer" aria-label="Open product page" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V5a4 4 0 0 1 8 0v2M9 13h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="detail-action-copy"><strong>View product</strong><small id="detailProductCopy">Open the original store page</small></span>
-            <span class="detail-action-link" aria-hidden="true">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4 11 13M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </span>
-          </a>
-          <div class="detail-insight-row">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            <span class="detail-action-copy"><strong>Monitoring</strong><small id="detailMonitoringInsight">Waiting for first price check</small></span>
-            <span class="detail-insight-state" id="detailMonitoringState">Automatic</span>
-          </div>
-        </section>
       </section>
 
       <nav class="popup-menu" id="popupMenu" hidden>
@@ -2220,149 +1248,6 @@
           <div><strong>Tip</strong><p><span>Visit a product page (e.g. on Amazon, H&amp;M, etc.)</span><span>and click the Tracer icon to save it.</span></p></div>
         </aside>
         <button class="dashboard-cta" id="emptyContinueBrowsing" type="button">Continue browsing <span aria-hidden="true">→</span></button>
-        <div hidden>
-          <button id="protectedItemsCta" type="button">View your items</button>
-          <button id="howItWorks" type="button">How it works</button>
-        </div>
-      </section>
-
-      <section class="screen detected-screen" aria-label="Detected purchase">
-        <section class="detected-copy"><span class="purchase-receipt" aria-hidden="true"><img src="assets/purchase-receipt-detected.png" alt="" loading="eager" decoding="sync" fetchpriority="high"><span class="receipt-tick"><svg viewBox="0 0 24 24"><path pathLength="1" d="m6 12 4 4 8-8" /></svg></span></span>
-          <h1>Purchase detected.</h1>
-          <p class="purchase-intro">Tracer found a recent purchase.<br>We can keep watching it for you.</p>
-
-        </section>
-
-        <section class="purchase-card" id="purchase" aria-label="Detected purchase summary">
-          <div class="product-head">
-            <div class="product-title">
-              <h2 id="productName">Detected purchase</h2>
-              <p class="purchase-date-line">Ordered <span id="purchaseDate">Unknown</span></p>
-              <p class="item-subtitle" id="itemSubtitle">Ready to protect</p>
-              <span class="match" id="matchStatus">Needs review</span>
-            </div>
-          </div>
-          <div class="divider"></div>
-          <dl class="details">
-            <div class="detail-row">
-              <dt id="detectedPaidLabel">Item subtotal</dt>
-              <dd id="totalPaid">Captured</dd>
-            </div>
-            <div class="detail-row">
-              <dt>Retailer</dt>
-              <dd id="retailer">Store</dd>
-            </div>
-            <div class="detail-row" id="productUrlRow">
-              <dt>Product URL</dt>
-              <dd>
-                <a class="url-value" id="productUrl" href="#" target="_blank" rel="noreferrer">
-                  <span id="productUrlText">Unavailable</span>
-                  <svg viewBox="0 0 16 16" aria-hidden="true" width="12" height="12">
-                    <path d="M6.2 3.2H3.6a1.4 1.4 0 0 0-1.4 1.4v7.8c0 .8.6 1.4 1.4 1.4h7.8c.8 0 1.4-.6 1.4-1.4V9.8M8.8 2.2h5v5M7.8 8.2l5.8-5.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </a>
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        <section class="window-card" aria-label="Monitoring window">
-          <span class="window-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="17" height="17">
-              <path d="M7 3v3M17 3v3M4.5 9h15M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-          </span>
-          <span class="window-copy">
-            <strong id="windowLabel">Eligible window</strong>
-            <span id="windowValue">Ready</span>
-          </span>
-          <span class="window-chip" id="windowChip">Active</span>
-        </section>
-
-        <section class="review-panel" id="reviewPanel" aria-label="Review purchase details" data-visible="false">
-          <label>
-            Product name
-            <input id="reviewProductName" type="text" autocomplete="off" />
-          </label>
-          <label>
-            Item price at checkout
-            <input id="reviewPrice" type="text" autocomplete="off" inputmode="decimal" />
-          </label>
-          <label>
-            Final order total paid (after discounts and delivery)
-            <input id="reviewTotalPaid" type="text" autocomplete="off" inputmode="decimal" />
-          </label>
-          <label>
-            Purchase date
-            <input id="reviewDate" type="datetime-local" />
-          </label>
-          <label>
-            Product URL
-            <input id="reviewUrl" type="url" autocomplete="off" />
-          </label>
-          <button class="save-review" id="saveReview" type="button">Save details</button>
-        </section>
-
-        <section class="actions">
-          <button class="protect" id="protect" type="button" disabled>Protect this purchase</button>
-          <p class="protection-data-note">Protecting sends these purchase details to Tracer for price monitoring. <a href="https://www.tracercart.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a></p>
-          <button class="text-action" id="reviewDetails" type="button" disabled>Review details</button>
-          <button class="maybe-later" id="maybeLater" type="button">Maybe later</button>
-        </section>
-      </section>
-
-      <section class="screen success-screen" aria-live="polite" aria-label="Protected purchase">
-        <section class="success-hero">
-          <div class="confetti" id="confetti" aria-hidden="true">
-            <i style="--x: 50%; --y: 51px; --tx: -42px; --ty: -24px; --r: -46deg; --tone: #1f211c"></i>
-            <i style="--x: 50%; --y: 51px; --tx: -32px; --ty: -38px; --r: -25deg; --tone: var(--green)"></i>
-            <i style="--x: 50%; --y: 51px; --tx: -22px; --ty: -49px; --r: -4deg; --tone: var(--green)"></i>
-            <i style="--x: 50%; --y: 51px; --tx: -9px; --ty: -58px; --r: 17deg; --tone: #c9c0b1"></i>
-            <i style="--x: 50%; --y: 51px; --tx: 5px; --ty: -63px; --r: 38deg; --tone: #1f211c"></i>
-            <i style="--x: 50%; --y: 51px; --tx: 19px; --ty: -54px; --r: 59deg; --tone: var(--green)"></i>
-            <i style="--x: 50%; --y: 51px; --tx: 31px; --ty: -42px; --r: 80deg; --tone: var(--green)"></i>
-            <i style="--x: 50%; --y: 51px; --tx: 42px; --ty: -27px; --r: 101deg; --tone: #c9c0b1"></i>
-            <i style="--x: 50%; --y: 51px; --tx: -29px; --ty: -17px; --r: 122deg; --tone: #1f211c"></i>
-            <i style="--x: 50%; --y: 51px; --tx: 28px; --ty: -18px; --r: 143deg; --tone: var(--green)"></i>
-            <i style="--x: 50%; --y: 51px; --tx: -15px; --ty: -31px; --r: 164deg; --tone: var(--green)"></i>
-            <i style="--x: 50%; --y: 51px; --tx: 15px; --ty: -35px; --r: 185deg; --tone: #c9c0b1"></i>
-          </div>
-          <span class="purchase-receipt" aria-hidden="true"><img src="assets/purchase-receipt-detected.png" alt="" loading="eager" decoding="sync" fetchpriority="high"><span class="receipt-tick"><svg viewBox="0 0 24 24"><path pathLength="1" d="m6 12 4 4 8-8" /></svg></span></span>
-          <section class="success-copy">
-            <h1 id="successTitle">Purchase protected</h1>
-            <p class="purchase-intro">Tracer is now watching this purchase for price drops.</p>
-
-          </section>
-        </section>
-
-        <section class="success-summary" aria-label="Protected purchase summary">
-          <div class="product-head">
-            <div class="product-title">
-              <h2 id="summaryProductName">Protected purchase</h2>
-              <p class="item-subtitle" id="summarySubtitle">Monitoring active</p>
-            </div>
-          </div>
-          <dl class="summary-details">
-            <div class="detail-row">
-              <dt id="summaryPaidLabel">Item subtotal</dt>
-              <dd id="summaryPaid">Captured</dd>
-            </div>
-          </dl>
-          <p class="summary-status" id="summaryStatus">Monitoring active</p>
-        </section>
-
-        <p class="ready-copy" id="successCopy">We’re now watching for price drops.<br />We’ll let you know when it changes.</p>
-        <section class="summary-actions">
-          <button class="dashboard-cta" id="dashboardCta" type="button">View protected items</button>
-          <button class="success-continue-browsing" id="successContinueBrowsing" type="button">Continue browsing</button>
-        </section>
-
-        <p class="privacy-note">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 10V8a5 5 0 0 1 10 0v2M6.5 10h11A1.5 1.5 0 0 1 19 11.5v7A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5v-7A1.5 1.5 0 0 1 6.5 10Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-          Only the details needed to track this purchase are saved.
-        </p>
       </section>
 
       <section class="screen settings" id="settingsPanel" aria-label="Settings">
@@ -2374,7 +1259,7 @@
           <article class="settings-card">
             <div class="settings-card-copy">
               <strong>Price drop alerts</strong>
-              <p>Get notified when a saved or protected item drops in price.</p>
+              <p>Get notified when a saved item drops in price.</p>
             </div>
             <button class="settings-switch" id="priceDropAlertsToggle" type="button" role="switch" aria-checked="true" aria-label="Price drop alerts"></button>
           </article>
@@ -2382,7 +1267,7 @@
           <article class="settings-card">
             <div class="settings-card-copy">
               <strong>Monitoring</strong>
-              <p>Pause or resume checks for protected purchases and any enabled saved item checks.</p>
+              <p>Pause or resume price checks for synced items.</p>
             </div>
             <button class="settings-switch" id="monitoringToggle" type="button" role="switch" aria-checked="true" aria-label="Monitoring"></button>
           </article>
@@ -2390,7 +1275,7 @@
           <article class="settings-card">
             <div class="settings-card-copy">
               <strong>Saved item checks</strong>
-              <p>Let Tracer check prices while Chrome is closed. Turn off to remove your saved list from the server on the next sync.</p>
+              <p>Sync your saved list for background price checks. Turn off to remove your saved list from the server on the next sync.</p>
               <p id="syncExplanation" translate="no" hidden></p>
             </div>
             <button class="settings-switch" id="savedSyncToggle" type="button" role="switch" aria-checked="false" aria-label="Saved item checks"></button>
@@ -2399,31 +1284,11 @@
             <div class="settings-card-copy"><strong id="growthTitle"></strong><p id="growthDetails"></p></div>
             <button class="settings-switch" type="button" id="growthToggle" aria-describedby="growthDetails" role="switch" aria-checked="false"></button>
           </article>
-          <div class="settings-clear-pill" id="clearPurchasesPill" data-confirming="false">
-            <button class="settings-card settings-clear" id="clearProtectedPurchases" type="button" aria-expanded="false" aria-controls="clearConfirmation">
-              <span class="settings-card-copy">
-                <strong>Clear protected purchases</strong>
-                <p>Remove all Purchased items.</p>
-              </span>
-              <svg class="settings-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            </button>
-            <div class="clear-confirmation" id="clearConfirmation" role="group" aria-label="Confirm clearing purchases" inert>
-              <button class="clear-cancel" id="cancelClearPurchases" type="button" aria-label="Cancel clearing purchases">
-                <svg class="settings-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </button>
-              <div class="clear-confirmation-copy">
-                <strong>Clear all purchases?</strong>
-                <p id="clearConfirmationMessage" aria-live="polite">This can’t be undone.</p>
-              </div>
-              <button class="clear-confirm" id="confirmClearPurchases" type="button">Confirm</button>
-            </div>
-          </div>
-
           <div class="settings-clear-pill" id="clearSavedPill" data-confirming="false">
             <button class="settings-card settings-clear" id="clearSavedItems" type="button" aria-expanded="false" aria-controls="clearSavedConfirmation">
               <span class="settings-card-copy">
                 <strong>Clear saved items</strong>
-                <p>Remove everything from your Saved list.</p>
+                <p>Remove all saved items. Your empty collections stay.</p>
               </span>
               <svg class="settings-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </button>
@@ -2440,14 +1305,7 @@
           </div>
         </div>
 
-        <div hidden>
-          <input id="apiBaseUrl" type="url" />
-          <button id="save" type="button">Save API URL</button>
-          <a id="dashboardLink" href="http://127.0.0.1:5173/dashboard">Open dashboard</a>
-        </div>
       </section>
-
-      <button id="scan" type="button" hidden>Scan current tab</button>
     </main>
     <dialog id="growthGuide" translate="no" aria-labelledby="growthHeading" aria-describedby="growthGuideText">
       <h2 id="growthHeading"></h2><p id="growthGuideText"></p>
@@ -2456,7 +1314,7 @@
     </dialog>
     <dialog id="syncChoice" aria-labelledby="syncChoiceTitle" aria-describedby="syncChoiceInfo">
       <h2 id="syncChoiceTitle">Watch saved prices?</h2>
-      <p id="syncChoiceInfo">Tracer can check prices while Chrome is closed. This sends your current and future saved items’ names, shops, links, prices, identifiers and save times to Tracer’s server using a randomly generated installation ID.</p>
+      <p id="syncChoiceInfo">To check prices in the background, Tracer sends your current and future saved items’ names, shops, links, prices, identifiers and save times to Tracer’s server using a randomly generated installation ID.</p>
       <p>Collections stay in Chrome. You can change this choice in Settings.</p>
       <button type="button" id="allowSavedSync">Allow background checks</button>
       <button type="button" id="keepSavedLocal" autofocus>Keep saved items on this device</button>

@@ -120,7 +120,7 @@ async function monitorSavedItem(
         if (!await dependencies.getPriceDropAlertsEnabled()) return;
         await dependencies.createNotification({
           id: `tracer-saved-drop:${item.id}:${latest.amountMinor}`,
-          ...priceAlert(item.name, formatMonitoringMoney(latest), saving, false),
+          ...priceAlert(item.name, formatMonitoringMoney(latest), saving),
         });
         // Notification failure is retryable and is not a failed price check.
         await watchlist.updateMonitoring(item.id, { lastNotifiedPrice: latest });

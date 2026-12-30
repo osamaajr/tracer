@@ -1,5 +1,4 @@
-import { sameSavedUrl } from '@tracer/core';
-import { normalizeSavedUrl, savedMatchesPurchase, type SavedItem, type SavedProduct, type PurchaseDraft, type PurchaseRecord, type ProductRecord } from '@tracer/core';
+import { sameSavedUrl, normalizeSavedUrl, type SavedItem, type SavedProduct } from '@tracer/core';
 import { assertUniqueCollectionName, collectionLimit, collectionName, collectionsKey, collectionStorage, pruneCollectionItems, readCollections, uniqueIds, type CollectionsSnapshot, type ItemCollection } from './collections';
 
 export const watchlistKey = 'tracerWatchlistV1';
@@ -175,37 +174,5 @@ export class WatchlistRepository {
       await this.storage.set({[watchlistKey]: all});
       return next;
     });
-  }
-  connect(draft: Pick<PurchaseDraft, "retailerId" | "storeHost" | "lineItems">, protectionId: string): Promise<void> {
-    return this.mutate(async items => {
-      const next = items.map(item => item.status === 'saved' && draft.lineItems.some(line => savedMatchesPurchase(item, draft, line))
-        ? {...item, status: 'protected' as const, protectionId, protectedAt: new Date().toISOString()} : item);
-      await this.storage.set({[watchlistKey]: next});
-    });
-  }
-}
-
-
-export interface AcceptedProtectionResponse {
-  accepted?: Array<{purchase?: PurchaseRecord; product?: ProductRecord}>;
-}
-
-/** Optional reconciliation cannot turn a successful protection into a failure. */
-export async function connectAcceptedSavedItems(repository: WatchlistRepository, body: AcceptedProtectionResponse): Promise<void> {
-  for (const accepted of body.accepted ?? []) {
-    const purchase = accepted.purchase;
-    if (!purchase?.id || !purchase.productUrl) continue;
-    await repository.connect({
-      retailerId: purchase.retailerId,
-      storeHost: purchase.storeHost,
-      lineItems: [{
-        productName: purchase.productName,
-        productUrl: purchase.productUrl,
-        pricePaid: purchase.pricePaid,
-        quantity: purchase.quantity,
-        ...(purchase.externalProductId ? {externalProductId: purchase.externalProductId} : {}),
-        ...(accepted.product?.sku ? {sku: accepted.product.sku} : {}),
-      }],
-    }, purchase.id).catch(() => undefined);
   }
 }
