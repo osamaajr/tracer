@@ -1,46 +1,33 @@
-# Universal Watchlist
+# Saved and Collections
 
-Tracer now supports a lightweight pre-purchase save flow alongside the existing protected-purchase flow. No API schema or database migration is needed.
+Tracer keeps saved products and groups in the current Chrome profile. Start from the [local setup](../README.md#run-locally). The customer extension and an unpacked copy have separate installation identities.
 
-## Storage and identity
+## Capture
 
-`SavedProduct` / `SavedItem` are separate domain types. The background service worker owns `WatchlistRepository`, which uses `chrome.storage.local` under `tracerWatchlistV1`. Saved items persist through popup closure, navigation, browser restart, and service worker restart. They are local to this browser profile, not synced to an account or other devices.
+Open the toolbar popup on a public HTTPS product listing. **Save to Tracer** appears when Tracer can identify a product and a safe URL. The scanner can use structured product data, Open Graph metadata, product-scoped microdata and clear product-page controls. An arbitrary price elsewhere on the page is insufficient. An optional price or image can be absent.
 
-The repository serializes writes so concurrent save/remove/convert operations cannot overwrite each other. Duplicate saves use the normalized canonical URL. Existing URL helpers strip fragments and known tracking parameters, preserve meaningful generic-store query parameters, and apply retailer-specific John Lewis normalization.
+The [repository](../apps/extension/src/watchlistRepository.ts) owns serialized writes to `tracerWatchlistV1`. Normalization strips fragments and known tracking parameters while preserving meaningful product options. Repeated saves of the same canonical listing should produce one row. Separate offers from different shops can be saved individually.
 
-Saved entries retain their name, retailer, canonical URL, original optional price/image, optional product ID/SKU, and saved timestamp. No purchase date, quantity, policy, or monitoring record is invented.
+## Organising
 
-## Extraction and UI
+**Saved** contains active products. **Open item** returns to the shop. **Organise** changes an item's collection memberships without moving it out of Saved. In **Collections**, users can create groups, rename them and use **Add items** to select saved products. Group membership is stored under `tracerCollectionsV1` and stays on the device.
 
-Manual toolbar opens are save-first: Tracer runs product extraction and shows either Save to Tracer or Nothing to save here. Automatic order-confirmation opens use the background worker's cached verified purchase and retain the protection flow. No polling or page-wide observer is added. JSON-LD Product data (including graph/mainEntity), product OpenGraph metadata, product-scoped microdata, and a conservative product-route/add-to-cart control fallback provide product evidence. Arbitrary first prices, price ranges, ambiguous product lists, and unknown currencies are omitted. Missing optional data does not prevent saving. Unsupported and unsafe URLs, non-product routes, and cross-store canonical URLs are rejected.
+Deleting a collection leaves its items in Saved. Removing an item from Saved cleans up its collection memberships. Clearing the list affects active saved items. Historical data from earlier versions must survive list operations and upgrades.
 
-The new screen offers Save to Tracer, a confirmation or Already saved state, View saved items, and Continue browsing. Your items has Saved and Protected buttons. Saved cards offer Open item and Remove. They show a saved-price snapshot until a current price has been checked, then show the current price and any detected saving. Existing settings and protected cards remain in place.
+## Price checks
 
-## Becoming protected
-
-After successful protection, the API's accepted purchase records are reconciled with Saved. Matching is scoped to the retailer hostname and uses product ID, SKU, then canonical URL; conflicting stronger IDs prevent a URL-only match. Only accepted lines transition. A linked entry is retained with `status: protected`, `protectionId`, and `protectedAt`, preserving its original metadata while removing it from the Saved list. The existing Protected list remains backed by the existing purchase repository.
-
-Queued offline purchases keep their Saved entry until the server accepts protection. The existing sync path performs reconciliation after acceptance. Watchlist write failures cannot turn successful protection into a failed purchase request. Reconciliation is best-effort; extraction differences or a failed local write can leave an item in Saved, where it can be removed independently.
-
-Removing a Saved item does not delete purchases, price observations, activity, notification history, or archived conversion metadata. Clearing protected purchases does not clear the watchlist.
-
-## Monitoring and scope
-
-Saved items have their own extension-side monitoring path. Tracer revisits the public product URL, stores the latest price, and marks the item as `price_dropped` when that price is below the saved price. A meaningful new drop can trigger a Chrome notification; repeat checks at the same lower price do not send duplicate alerts. The Saved row renders its stored `currentPrice` and `priceDropAmount`, so a real detection uses the same UI as a local visual demonstration. If a check fails, Tracer preserves the last valid price rather than replacing it with an invented one. Monitoring can be paused in extension settings.
-
-Flannels and Sports Direct price checks verify the retailer's product number, which stays stable when the product URL or title changes. When the saved entry includes a colour SKU, Tracer reads that colour's offer. Older entries with only a product number use the colour selected on the retailer's page. These checks are included in extension version 0.1.10.
-
-When a saved row shows **Unable to check price**, use **Open item** to load the retailer's page and select the saved colour if applicable. Leave the page open and reopen **Your items → Saved** to retry a stale entry. Tracer can read a matching, already open product page if the background request fails.
-
-Protected purchases use the separate API monitoring and policy pipeline. Saving a product does not mark it as purchased or make a retailer claim available. Stock alerts, folders, tags, notes, price targets, social sharing, and checkout features are outside the current scope. Compatibility remains best-effort across public stores.
+The user can keep items local or opt in to [background checks](off-device-saved-monitoring.md). A local list remains usable if the API cannot be reached. Price checks rely on reliable product identity, currency and price evidence. When a row says **Unable to check price**, reopen the listing and confirm the product and variant directly at the shop.
 
 ## Local verification
 
-1. Run `npm run build` and load/reload `apps/extension/dist` as an unpacked extension in Chrome. Run `npm run dev` for the existing API and landing page.
-2. Open a real public HTTPS product page with JSON-LD Product or product metadata, open Tracer, and choose Save to Tracer. Confirm it offers View saved items without claiming protection or monitoring.
-3. Open Your items → Saved. Close/reopen the popup and browser; the item should remain. Open the product again and save it: Already saved should appear, with one row.
-4. Check a product with no reliable price/image: the product should still save when its name and product URL can be established. Ordinary articles and cart/order pages must not offer the pre-purchase save flow.
-5. Switch between Saved and Protected. Remove a Saved entry and confirm that existing protected purchases and activity remain.
-6. For a purchase you actually made, open its order confirmation and use the existing Protect flow. A matching Saved entry moves out of Saved only after acceptance. With the API offline, the existing pending-protection flow remains; the Saved entry stays until sync succeeds.
-7. Run `npm test` for deterministic extraction, repository reload, concurrent duplicate prevention, conversion, popup flow, API, and monitoring coverage without buying anything. The saved-item monitoring test verifies that a real drop updates the current price and creates a notification without a percentage. Run `npm run typecheck` and `npm run lint`.
-8. Run `node scripts/preview-extension-states.mjs`, then open `/extension-states/` on the local web server to inspect watchlist, saved confirmation, duplicate, saved-list, and empty-list visual states alongside the original screens.
+Use a test profile with synthetic records and a public product listing.
+
+1. Save a product, close the popup and reopen **Saved**. Restart Chrome, then save the same listing again. Verify the original record is still present without a duplicate.
+2. Check a product with no reliable image or price, then a non-product page. The valid product can be saved. The non-product page must not produce a new entry.
+3. Choose **Keep saved items on this device**. Verify the list is still available without the API and no watchlist is uploaded.
+4. Create two collections and add one item to both. Reopen the popup, rename one group and delete the other. Confirm the item remains in Saved and in the renamed group.
+5. Use **Open item** to confirm the shop and variant. Remove the test item from Saved and check that the group no longer references it.
+6. Allow checks for a test listing on the local API. Verify that an API outage does not erase the local list. Turn off checks while offline and verify that watch removal completes once the API is reachable.
+7. Reload the same extension over a test installation carrying earlier data. Check saved products, collection memberships and historical data are intact. Confirm the two customer tabs are **Saved** and **Collections** and no retired prompt appears.
+
+Run `npm test` for deterministic coverage. Use the [deployment checklist](production-deployment.md#extension-update-checklist) for Store releases.

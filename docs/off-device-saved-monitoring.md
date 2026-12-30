@@ -1,23 +1,23 @@
-# Off-device saved price monitoring
+# Background checks for saved items
 
-## Design
+## Consent and sync
 
-1. The extension keeps the Saved list and collections in Chrome storage. It sends a minimal watch list (item ID, name, retailer, public product URL, optional SKU, original price) to the authenticated Tracer API after changes and when Chrome starts or its six-hour alarm runs. It does not open, navigate, or keep product tabs for price checks.
-2. The API stores that watch list in the existing PostgreSQL state. A Vercel Schedule wakes every 15 minutes, even if Chrome is closed. Each run atomically claims up to six oldest due watches before fetching, with at most six concurrent requests. A watch is due at most once every 24 hours after its last attempt. Repeating runs work through the whole queue; there is no 24-item daily ceiling.
-3. The API first requests the public product page directly. If it is blocked or lacks an extractable price, a short-lived headless Chromium instance on the API server renders the page and applies the same extractor. It uses no customer browser tabs or cookies. Tracer requires a matching URL, product identity, currency, valid positive price and a sane drop before storing an observation.
-4. On the next extension sync, verified prices enter the existing Saved item comparison and notification path. A browser notification can only appear while Chrome is running; the server's price observation persists while it is closed. Repeated syncs do not duplicate the same alert.
+The English extension keeps Saved and Collections in Chrome. **Keep saved items on this device** leaves product details on the device. **Allow background checks** authorizes a watchlist for current and future saved products. This choice is separate from optional usage reports and price drop notifications.
 
-## Deploy
+The extension sends `PUT /api/saved-watchlist` under the installation identity. Each watch contains the saved item ID, product name, retailer name and ID, public product URL, save time and any available saved price, SKU and product ID. Collection names, memberships, images and calculator values are omitted. Sync can run on startup, list changes, opening Saved and a six-hour extension alarm. It does not open product tabs.
 
-- In the **API Vercel project** (Root Directory `apps/api`), keep the existing `DATABASE_URL` and `CRON_SECRET` settings. `ZYTE_API_KEY` is no longer needed. The production build includes `@sparticuz/chromium` for the server-side browser. Locally, set `TRACER_CHROME_EXECUTABLE_PATH` if Chrome is not installed at the default macOS path.
-- Deploy the API before distributing the updated extension. Verify `GET /health`, then upload the new extension package only after the API accepts saved-watchlist sync. Vercel Schedules retain the protected-purchase run at 06:00 UTC and wake the saved-watch worker every 15 minutes. Confirm both appear in the API project's Schedules dashboard. `CRON_SECRET` continues to authenticate their GET routes.
-- Saved products already in the extension are uploaded on the next startup, list open, or alarm after it updates. Removing an item deletes its API watch on the next successful sync. Watches stop being checked after 30 days without a sync and are deleted after 45 days, including after an uninstall. The extension retains local Saved and collection data if the API is unavailable.
-- The local Collections Preview uses `https://api.tracercart.com`; it needs the deployed API and its own installation token. Rebuild and reload the preview after the API deploy.
+Removing an item updates the server list on the next successful sync. Turning off checks requests an empty server list, leaving the local items intact. A pending opt-out is retried if the API cannot confirm removal. Without a sync, watches become ineligible after 30 days and are removed by a subsequent cleanup cycle after 45 days.
 
-## Limits and safety
+## Scheduled checks
 
-This watches **public product pages across stores**, not a fixed retailer list. A self-hosted browser cannot guarantee a readable price on every site: retailer bot blocks, login-only pages, CAPTCHAs, unavailable variants, and ambiguous prices remain `unavailable`. Tracer never invents a price or alert. Vercel Schedules wake every 15 minutes with timing jitter. At six claims per run, the worker can attempt about 576 items per day if every run succeeds; larger backlogs need more worker capacity to maintain a daily check for every item. Browser launches and page navigation have bounded timeouts. Failed checks leave the last verified price intact and are retried no sooner than the next 24-hour eligibility window. The site privacy policy and Chrome Web Store disclosures must match the new server-side saved-watch processing before publication.
+- The API project's [Vercel schedule](../apps/api/vercel.json) requests `GET /api/cron/saved` every 15 minutes, authenticated with `CRON_SECRET`. The schedule can run while Chrome is closed. Other deployments may use the saved-watch scheduler or worker. Vercel disables the in-process scheduler.
+- Each [cycle](../apps/api/src/savedWatchMonitor.ts) atomically claims up to six of the oldest due watches. A watch is due at least 24 hours after its last attempt. At full capacity this allows 576 attempts per day across all installations. Delays, failed runs and backlogs can extend the wait for a particular item.
+- The server requests the public listing and can render it in a short-lived server-side Chromium process when needed. It uses no shopper cookies or open tabs. Checks can fail on login-only pages, blocked requests, redirects to other products, ambiguous prices or unavailable variants.
+- Results require a matching product and currency, a valid positive price and a plausible change. The first reliable price establishes the baseline when none was saved. A failed check preserves earlier verified values. Sold-out items do not generate drop notifications.
+- The extension applies matching results on a later sync. Chrome must be running and alerts enabled to display a notification. Repeated syncs should not duplicate an alert for the same drop.
 
-## Verification and launch gate
+## Verification
 
-The API tests and production build pass locally. The live test product at `https://scrapeme.live/shop/Bulbasaur/` yielded £63.00 through both the direct and rendered paths. The sampled H&M product supplied for testing returned HTTP 403 through both paths from this machine; it remains `unavailable`, and no price drop is inferred. A different retailer's product URL redirected to its home page and was rejected as a different product. These are environment-specific observations, not a guarantee of production coverage. Run the same checks from the deployed API region and monitor real failure rates before publishing the extension. Do not promise coverage for every store until blocked sites have a verified, compliant data source.
+Run the [repository quality checks](../README.md#quality-checks). Exercise a verified drop, duplicate sync, unavailable response and out-of-stock item using fixtures. In a local environment, `TRACER_CHROME_EXECUTABLE_PATH` can specify the Chromium executable for rendering. The production API build includes `@sparticuz/chromium`.
+
+Before a release, follow the [deployment and recovery guide](production-deployment.md). Check service health, a consented test sync, a real saved-watch cycle and the next authenticated schedule result. Confirm removing the test item clears its server watch on the next sync. Check the privacy page and Store disclosures against actual processing. One successful product check cannot establish coverage for every retailer.

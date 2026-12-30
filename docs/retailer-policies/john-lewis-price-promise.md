@@ -1,5 +1,7 @@
 # John Lewis Price Promise
 
+> Historical notes for a retired feature. Tracer no longer evaluates retailer claims. These notes describe a previous implementation and may no longer reflect the retailer’s terms.
+
 Last verified: 2026-08-30
 
 Sources:
@@ -14,7 +16,7 @@ John Lewis says eligible purchases made in its shops, website, or app can be pri
 
 The policy includes John Lewis's own price reductions within 7 days and lower prices from its listed competitors, subject to terms.
 
-For Tracer V1, we only monitor John Lewis's own product price for the exact product the user bought. We do not perform competitor-wide comparison yet.
+Tracer V1 monitored John Lewis’s own price for the exact product the user bought. It did not compare competitors.
 
 ## Eligibility Facts Stored In Code
 
@@ -24,19 +26,19 @@ For Tracer V1, we only monitor John Lewis's own product price for the exact prod
 - Window: 7 days
 - Window starts: order placed
 - Own-retailer price reductions: supported
-- Competitor reductions: policy supports them, but Tracer V1 does not monitor competitor prices
+- Competitor reductions: policy supports them, but Tracer V1 did not monitor competitor prices
 - Claim route: https://www.johnlewis.com/customer-services/prices-and-payment/price-promise/request
 
 ## Consumer Copy Guardrails
 
-Tracer should say:
+Examples of former guidance
 
 - "potentially claimable"
 - "may be eligible"
 - "John Lewis will decide eligibility"
 - "check the item is identical, in stock, and not excluded"
 
-Tracer should not say:
+Examples excluded by the former guidance
 
 - "John Lewis owes you"
 - "guaranteed refund"

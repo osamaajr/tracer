@@ -1,50 +1,32 @@
-# Tracer Product Specification
+# Tracer product specification
 
-Last updated: 2026-08-30
+Updated 30 December 2026. This describes the current English extension and website source. For service availability and release status see [deployment and recovery](production-deployment.md).
 
-## Product Promise
+## Shopper goal
 
-Tracer is a Chrome extension that protects purchases after checkout. It captures structured order details from store confirmation pages, monitors public product pages for price drops, and alerts the user only when a verified retailer policy can support a pay back claim.
+Keep a shortlist across shops, compare the exact items later and optionally hear about price drops before buying. Saving works without sign-in or a live API.
 
-## Core User Flow
+## Acceptance criteria
 
-1. User checks out at a supported public HTTPS store.
-2. Tracer detects a reliable order confirmation automatically or through the popup scanner.
-3. User clicks "Protect purchase".
-4. API validates the purchase, product URL, store host, money fields, and capture confidence.
-5. Tracer stores the protected purchase and deduplicates repeat submissions.
-6. Monitoring fetches the public product page and extracts the current price.
-7. A verified retailer policy decides whether the price drop can become a claim opportunity.
-8. Extension sync surfaces actionable opportunities as Chrome notifications.
-9. Dashboard lets the user review, claim-click, or dismiss the opportunity.
+| Flow | Expected result |
+| --- | --- |
+| Save a listing | On a supported public HTTPS product page, show the product identity and any reliable price and image. Choose **Save to Tracer** to add it to **Saved**. A second save of the same canonical listing must not create a duplicate. |
+| Handle uncertainty | Reject unsafe URLs and ambiguous product pages. Never guess a price from unrelated page content. Allow a valid listing without an optional price or image. |
+| Reopen | **Open item** returns to the original shop. Users can compare each shop's offer separately. |
+| Organise | Use **Organise** to put a saved item in several collections. **Collections** supports creating, renaming and deleting groups. Removing a group preserves its saved products. Removing a product from Saved also removes its collection memberships. |
+| Choose monitoring | Local storage works without background checks. Explain what will be sent before requesting consent. Only sync saved listing details for someone who allows checks. Keep collections local. |
+| Handle failed checks | Retain the latest verified price. Distinguish unverified results from explicit out-of-stock evidence. A failed check never creates a discount. |
+| Notify | Deliver a verified new price drop on extension sync if notifications are enabled. Suppress duplicate and sold-out alerts. Chrome must be running to show them. |
+| Stop checks | Request removal of server watches when checks are disabled. Preserve local lists and retry a pending removal after a connection failure. |
 
-## Current MVP Scope
+## Companion website
 
-- Any-store purchase capture from schema.org `Order` data or clear order-confirmation DOM.
-- Retailer-specific John Lewis adapter and verified Price Promise policy.
-- Generic product price extraction from schema.org `Product` data or common price selectors.
-- File-backed local persistence with repository boundaries ready for Postgres.
-- Fastify API for purchase protection, dashboard data, extension sync, opportunity actions, and monitoring.
-- Chrome MV3 popup scanner, automatic HTTPS-page prompt, hourly opportunity sync, and notifications.
-- React dashboard for protected purchases and actionable opportunity management.
+The English homepage links to the Chrome Web Store, calculator, shopping guides, contact page, privacy policy and terms. The calculator compares two item prices plus delivery in one chosen currency and optionally displays the gap to a budget. It works without a Store installation. Amounts remain on the device. Campaign tags can identify Store handoffs separately from completed installs.
 
-## Store Support Model
+## Data and limits
 
-Generic stores can be tracked when they expose reliable order and product data, but claim opportunities require a verified policy adapter. A new policy adapter should include:
+Saved and Collections belong to the installed Chrome profile. There is no account recovery, cross-device list or guarantee of current retailer prices. Optional aggregate usage reporting has its own choice, independent of background monitoring.
 
-- retailer ID, canonical host, and display name,
-- policy version and verification date,
-- claim window, claim route, and source URLs,
-- evidence requirements and exclusions,
-- product page extraction rules when generic extraction is not reliable,
-- fixture pages for purchase extraction, product extraction, and policy evaluation tests.
+Post-purchase protection has been retired. The current product does not collect new orders, monitor purchases or send claim notifications. Preserve earlier records for authenticated historical access and user-requested deletion. Removing product controls does not authorize erasing data.
 
-## Production Readiness Gaps
-
-- Replace dev header auth with a real extension/web auth flow.
-- Wire the Postgres repository implementation behind the existing `TracerRepository` interface.
-- Add a scheduled backend worker for monitoring instead of relying on manual API triggers.
-- Add rate limits, retry/backoff, and per-store monitoring cadence.
-- Add policy admin tooling for verifying and retiring retailer policies.
-- Add extension onboarding, account linking, and Chrome Web Store packaging metadata.
-- Add observability for capture failures, fetch failures, and claim conversion.
+See [Saved and Collections](universal-watchlist.md), [server monitoring](off-device-saved-monitoring.md) and [architecture](architecture.md) for implementation checks.
