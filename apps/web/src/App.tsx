@@ -1,5 +1,5 @@
 import "./landing-b.css";
-import { availabilityMessage, monitoringOutage } from "./availability";
+import { monitoringOutage } from "./availability";
 import tracerDemoVideo from "./assets/demo/tracer-demo.mp4";
 import tracerDemoPoster from "./assets/demo/tracer-demo-poster.webp";
 import landingWordmark from "./assets/landing-b/tracer-wordmark-outline-transparent.webp";
@@ -39,12 +39,6 @@ function trackStoreClick() {
 
 export function App() {
   const pathname = normalisePathname(window.location.pathname);
-  const isDashboard = pathname.startsWith("/dashboard");
-  useEffect(() => {
-    if (isDashboard) window.location.replace("/");
-  }, [isDashboard]);
-
-  if (isDashboard) return null;
   if (pathname === "/landing-b") return <LandingPageB />;
   if (pathname === "/contact") return <ContactPage />;
   if (pathname === "/privacy") return <PrivacyPage />;
@@ -107,7 +101,6 @@ function LandingPageB() {
     <main className="landing-shell landing-shell-b">
       <div className="landing-b-sky" ref={skyRef}>
         <LandingHeader />
-        <AvailabilityNotice />
         <HeroSectionB />
         <div className="landing-b-cloud-bridge" aria-hidden="true" />
       </div>
@@ -117,11 +110,6 @@ function LandingPageB() {
       <Footer landingB />
     </main>
   );
-}
-
-function AvailabilityNotice() {
-  if (!monitoringOutage) return null;
-  return <p className="service-note" role="note" data-nosnippet="">{availabilityMessage(false, false)}</p>;
 }
 
 function HeroSectionB() {
@@ -143,10 +131,7 @@ function HeroSectionB() {
           <button className="desktop-link" type="button" aria-live="polite" onClick={event => void copyDesktopLink(event.currentTarget, source)}>
             Copy link for desktop
           </button>
-          <div>
-            <a href={withCampaign("/compare/")}>Compare prices with delivery</a>
-            <a href={withCampaign("/ar/")} lang="ar" hrefLang="ar">العربية</a>
-          </div>
+          <a href={withCampaign("/compare/")}>Compare prices with delivery</a>
         </div>
       </div>
       <div className="hero-stage landing-b-hero-stage" aria-label="Example watchlist and price alert">
@@ -317,7 +302,7 @@ function LandingBValueStatement() {
     <section className="landing-b-value">
       <h2>No more scattered wishlists, bookmarks, or tabs.</h2>
       <p className="landing-b-watchlist-note">{monitoringOutage
-        ? "Save the listings you’re comparing and group them into collections. The video also shows price checks, which are temporarily paused."
+        ? "Save the listings you’re comparing and group them into collections. Background sync, price checks and alerts are currently paused."
         : "Save the exact listings you’re comparing. Turn on background checks for supported products and get price alerts when Chrome syncs. Some shops block checks."}</p>
       <div className="landing-b-video" role="region" aria-label="Tracer product demo">
         <video
@@ -447,12 +432,6 @@ function LandingBFeatures() {
           </div>
         </article>
       </div>
-      <div className="landing-after">
-        <h3>Already bought it?</h3>
-        <p>{monitoringOutage
-          ? "Check the shop’s current price and policy yourself while purchase protection is paused."
-          : "Choose to keep watching on a supported order confirmation page. If the price falls, check the shop’s policy."} Tracer does not submit claims or guarantee refunds.</p>
-      </div>
     </section>
   );
 }
@@ -523,7 +502,6 @@ function Footer({ landingB = false }: { landingB?: boolean }) {
               <a href={withCampaign("/guides/carted-alternative-chrome.html")}>Carted alternative</a>
             </div>
           </details>
-          <a href={withCampaign("/ar/")} lang="ar" hrefLang="ar">العربية</a>
           <a href={withCampaign("/contact")}>Contact</a>
           <a href={withCampaign("/privacy")}>Privacy</a>
           <a href={withCampaign("/terms")}>Terms</a>
@@ -553,7 +531,6 @@ function SitePage({
   return (
     <main className="site-page-shell landing-shell-b landing-b-subpage" data-background={background}>
       <LandingHeader homeHref="/" />
-      <AvailabilityNotice />
       <div className="site-page-main">
         <header className="site-page-intro">
           <h1>{title}</h1>
@@ -592,27 +569,32 @@ function ContactPage() {
 
 function PrivacyPage() {
   return (
-    <SitePage title="Privacy Policy" description="How Tracer handles product, purchase, and settings data." background="plain">
+    <SitePage title="Privacy Policy" description="How Tracer handles saved items, settings and data from earlier versions." background="plain">
       <article className="policy-document">
         <PolicySection title="About this policy">
-          <p>Last updated 29 December 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
+          <p>Last updated 30 December 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
           <p>Where data-protection law applies, we act as the controller for the personal data described here. This policy reflects the current product and will be updated if that changes.</p>
         </PolicySection>
 
         <PolicySection title="Information the extension reads">
-          <p>When the extension runs on a supported shopping or order page, it reads the page details needed for the feature you request. Depending on what the page exposes, this can include product name, retailer, URLs, product image, price, currency, quantity, purchase date, order reference, product identifier, or SKU.</p>
-          <p>Tracer may also read the current price and availability from a public product page for an item being watched, using the API server. It does not read your email inbox, payment-card numbers, or passwords. It uses matching shopping and order pages to identify a product or purchase, rather than collecting unrelated browsing content.</p>
+          <p>When you save an item on a supported shopping page, Tracer reads product details such as the name, retailer, link, image, price, currency and product identifier or SKU.</p>
+          <p>If you enable background checks, the API can read the current price and availability from a public product page for a saved item. Tracer does not read your email inbox, payment-card numbers or passwords.</p>
         </PolicySection>
 
         <PolicySection title="What is stored locally" emphasis>
-          <p>Saved items are stored in Chrome extension storage on your device. This can include the item name, retailer, canonical product URL, saved price, image URL, product identifiers, save time, current price, last-check time, monitoring status, and notification state. The extension also stores settings such as whether monitoring and price-drop alerts are enabled, plus a local pseudonymous Tracer identifier used to associate protected purchases with the API.</p>
-          <p>You can remove saved items, clear protected purchases, and turn monitoring or alerts off through the extension. Chrome controls extension storage and may remove it when you uninstall the extension.</p>
+          <p>Saved items are stored in Chrome extension storage on your device. This can include the item name, retailer, canonical product URL, saved price, image URL, product identifiers, save time, current price, last-check time, monitoring status, and notification state. The extension also stores settings such as whether monitoring and price-drop alerts are enabled, plus a local pseudonymous Tracer identifier used to associate your saved items with the API when you enable background checks.</p>
+          <p>You can remove saved items and turn monitoring or alerts off through the extension. Chrome controls extension storage and may remove it when you uninstall the extension.</p>
         </PolicySection>
 
         <PolicySection title="What is sent to the API">
-          <p>When you choose to protect a purchase, the extension sends the captured purchase and product information needed to create and monitor that protection. New purchase detections are matched against your existing protections on your device. If a purchase you already protected exposes a corrected final order total, that total may be sent to update its existing record. Order-page query strings and fragments are removed before upload because they may contain access tokens. The API stores purchase records, product details, price observations, monitoring preferences, opportunities, and activity events so Tracer can show protected items and notify you about relevant price changes.</p>
-          <p>Requests for watchlists and protected purchases include a random installation token that authenticates access to your protected purchases. The token stays in trusted extension storage; the API derives a pseudonymous identifier from it. Hosting and API logs may include your IP address, request path, time, response status, and diagnostic information used to operate and secure the service. Tracer does not request your precise location.</p>
+          <p>The extension uses a random installation token to authenticate requests for saved items. The token stays in trusted extension storage on your device. The API derives a pseudonymous identifier from it.</p>
+          <p>Hosting and API logs may include your IP address, request path, time, response status and diagnostic information used to operate and secure the service. Tracer does not request your precise location.</p>
           <p>If you opt in to background checks for saved items, the extension sends the API a watchlist containing each saved item’s name, retailer, public product URL, save time, original price when available, and optional product identifiers, along with whether monitoring is enabled. The API stores these details under your pseudonymous identifier and checks public product pages from its server. It stores the latest verified price, availability, check time, and monitoring status. The extension retrieves those results when it next syncs and can notify you of a price drop while Chrome is running. Price checks do not open product tabs on your device. Some retailers may block automated checks, in which case the last verified price is kept.</p>
+        </PolicySection>
+
+        <PolicySection title="Records from earlier versions">
+          <p>Tracer has retired purchase protection. If you still have an earlier version installed, it may read details from order pages, match orders to saved products on your device and attempt to send records to the API if you choose to protect a purchase. It may also send corrected order totals. The extension removes order-page query strings and fragments before upload.</p>
+          <p>Records may still exist on your device and on our servers under your installation identifier. They may include product details, quantity, purchase date, order reference, total, price observations, monitoring preferences, potential savings and related activity. Removing the feature does not erase these records. For access or deletion requests, <a href="/contact">contact us</a>.</p>
         </PolicySection>
 
         <PolicySection title="Optional usage reports">
@@ -626,9 +608,9 @@ function PrivacyPage() {
 
         <PolicySection title="How we use information">
           <ul>
-            <li>To save products, protect purchases, check prices, and show monitoring results.</li>
+            <li>To save products, check prices and show monitoring results.</li>
             <li>To send browser notifications about relevant price drops when alerts are enabled.</li>
-            <li>To connect a saved item to a protected purchase when details match.</li>
+            <li>To respond to support, access and deletion requests, including requests about records from earlier versions.</li>
             <li>To secure, troubleshoot, maintain, and improve Tracer and prevent misuse.</li>
           </ul>
           <p>We do not sell Tracer data, build advertising profiles, or use it to provide personalised ads.</p>
@@ -644,8 +626,8 @@ function PrivacyPage() {
         </PolicySection>
 
         <PolicySection title="Retailers and service providers">
-          <p>Tracer checks public product pages and information displayed by the retailer whose order page you use. Retailers remain responsible for their own sites and privacy practices. Vercel hosts the website and API, including scheduled monitoring. Chrome provides local extension storage and browser notifications.</p>
-          <p>As of 29 December 2026, Neon Postgres stores the saved watchlists you sync, protected purchases, price history and related monitoring records. We have set up a Supabase Free database in London for a planned move. During the move, both providers may temporarily hold copies of these records and any aggregate usage counts while we verify the transfer and test recovery. The move does not change what the extension collects or how we use it.</p>
+          <p>Tracer checks public product pages for saved items when you enable monitoring. Retailers remain responsible for their own sites and privacy practices. Vercel hosts the website and API, including scheduled monitoring. Chrome provides local extension storage and browser notifications.</p>
+          <p>As of 29 December 2026, Neon Postgres stores the saved watchlists you sync, legacy purchase records, price history and related monitoring records. We have set up a Supabase Free database in London for a planned move. During the move, both providers may temporarily hold copies of these records and any aggregate usage counts while we verify the transfer and test recovery. The move does not change what the extension collects or how we use it.</p>
           <p>These providers may process information needed to operate their services. We do not sell personal information or share it for advertising. We may disclose information when required by law or for security. Any business transfer of extension user data requires your explicit prior consent.</p>
         </PolicySection>
 
@@ -654,7 +636,7 @@ function PrivacyPage() {
         </PolicySection>
 
         <PolicySection title="Retention and deletion">
-          <p>Local saved-item and settings data remains until you remove it, clear it through the extension, uninstall the extension, or it is overwritten by Chrome. Removing a saved item removes its server watch on the next successful sync. Turning off saved-item checks requests removal of server watches when the device can reach the API. Protected purchases are managed separately. If the extension stops syncing, saved watches stop being checked after 30 days and are deleted after 45 days. Protected-purchase records, observations, and related activity remain in the API while needed to provide monitoring and maintain service records. Deleting a protected purchase removes it and its related opportunities and activity, subject to backups, security records, legal obligations, and technical limits.</p>
+          <p>Local saved-item and settings data remains until you remove it, clear it through the extension, uninstall the extension, or it is overwritten by Chrome. Removing a saved item removes its server watch on the next successful sync. Turning off saved-item checks requests removal of server watches when the device can reach the API. If the extension stops syncing, saved watches stop being checked after 30 days and are deleted after 45 days. Legacy purchase records are stored separately from saved items. Deletion of a legacy record and its related activity is subject to backups, security records, legal obligations and technical limits.</p>
           <p>Server logs and operational records are kept only as long as reasonably necessary for security, reliability, and legal purposes.</p>
         </PolicySection>
 
@@ -679,16 +661,16 @@ function TermsPage() {
     <SitePage title="Terms of Service" description="The terms that apply when you use Tracer." background="plain">
       <article className="policy-document">
         <PolicySection title="Agreement">
-          <p>Last updated 22 September 2026. By visiting the Tracer website or installing or using the extension, you agree to these terms. If you do not agree, do not use Tracer.</p>
+          <p>Last updated 30 December 2026. By visiting the Tracer website or installing or using the extension, you agree to these terms. If you do not agree, do not use Tracer.</p>
         </PolicySection>
 
         <PolicySection title="What Tracer does">
-          <p>Tracer lets you save products from shopping sites, protect selected purchases after checkout, monitor available product prices, and receive alerts about relevant price changes or purchase opportunities. The extension reads information shown on supported shopping and order pages and may check public product pages in the background for saved or protected items.</p>
+          <p>Tracer lets you save product listings, organise them into collections and return to the original shops. If you opt in, Tracer can check available prices for saved items on public product pages and send price drop alerts when monitoring is available.</p>
           <p>Tracer does not buy products, submit retailer claims, change retailer orders, guarantee refunds, or act as your agent. Any action with a retailer is your responsibility.</p>
         </PolicySection>
 
         <PolicySection title="Your data and access">
-          <p>The current version does not require a user account or email sign-in. The extension uses a local pseudonymous identifier to associate protected purchases with the API. You are responsible for keeping access to your browser and extension profile secure and for checking captured information before protecting a purchase.</p>
+          <p>The current version does not require a user account or email sign-in. The extension uses a local pseudonymous identifier for saved-item monitoring. You are responsible for keeping access to your browser and extension profile secure and for checking saved information before relying on it.</p>
         </PolicySection>
 
         <PolicySection title="Acceptable use">
@@ -696,7 +678,7 @@ function TermsPage() {
         </PolicySection>
 
         <PolicySection title="Accuracy and retailer limitations" emphasis>
-          <p>Tracer depends on retailer pages, public information, network access, page structure, and monitoring rules that can change without notice. Prices, availability, images, order details, dates, and policy information may be missing, delayed, incorrect, or unavailable. Monitoring may fail or pause, and a notification is not proof that a refund, price adjustment, or other retailer remedy is available.</p>
+          <p>Tracer depends on retailer pages, public information, network access, page structure, and monitoring rules that can change without notice. Prices, availability, images, dates and policy information may be missing, delayed, incorrect, or unavailable. Monitoring may fail or pause, and a notification is not proof that a refund, price adjustment, or other retailer remedy is available.</p>
           <p>Always verify current details and the retailer’s terms before making a purchase, contacting a retailer, or relying on an alert.</p>
         </PolicySection>
 

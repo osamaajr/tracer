@@ -2,16 +2,12 @@ body {
   background: linear-gradient(180deg, #faf8f340, #faf8f3 560px),
     url("./tracer-sky.webp") center top / auto 580px no-repeat;
 }
-[dir="rtl"] { font-family: "Geeza Pro", Tahoma, sans-serif; }
-[dir="rtl"] :is(h1,h2) { font-weight: 600; font-family: inherit; line-height: 1.45; letter-spacing: 0; }
-[dir="rtl"] .guide-header { padding-inline: 24px; }
-[dir="rtl"] .guide-header-cta { font-size: .98rem; }
 .guide-main { max-width: 1050px; padding-block: 60px 80px; }
 .guide-intro { border: none; padding-bottom: 26px; }
 .guide-intro h1 { font-size: clamp(2.35rem, 5vw, 4.15rem); text-wrap: balance; }
 .guide-lead { max-width: 680px; margin-top: 16px; color: #30404d; }
-.top-links { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 22px; font-size: .95rem; }
-.top-links a, .guide-main a:not(.guide-button) { color: #234664; text-underline-offset: 4px; }
+.calculator-intro { margin: 0; margin-bottom: 22px; font-size: .95rem; }
+.guide-main a:not(.guide-button) { color: #234664; text-underline-offset: 4px; }
 #comparison { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; scroll-margin-top: 110px; }
 [hidden] { display: none !important; }
 .panel { padding: clamp(20px, 3vw, 34px); border-radius: 24px; min-width: 0; }
@@ -44,9 +40,8 @@ button { color: #204568; border: 0; background: none; cursor: pointer; text-deco
 @media(max-width:760px) {
   .guide-main { padding-top: 34px; }
   #comparison { grid-template-columns: 1fr; }
-  .top-links { font-size: .85rem; gap: 10px; }
+  .calculator-intro { font-size: .85rem; }
   .guide-brand img { width: 94px; }
   .guide-header { gap: 9px; }
-  [dir="rtl"] .guide-header { padding-inline: 12px; }
   #best { font-size: 2.5rem; }
 }

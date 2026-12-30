@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { withAvailability } from "./src/availability";
 
 const devPagesRoot = resolve(import.meta.dirname, "dev-pages");
 const devPageContentTypes: Record<string, string> = {
@@ -27,10 +26,15 @@ function tracerDevPages() {
           return;
         }
 
+        if (/^\/ar(?:\/index\.html|\/)?$/.test(pathname)) {
+          const { search } = new URL(request.url ?? "/", "http://localhost");
+          response.writeHead(308, { Location: "/compare/" + search }).end();
+          return;
+        }
         // Public directory index files need explicit paths in Vite development.
-        if (/^\/(compare|ar)\/?$/.test(pathname)) {
-          const search = new URL(request.url ?? "/", "http://localhost").search;
-          request.url = pathname.replace(/\/?$/, "/index.html") + search;
+        if (/^\/compare\/?$/.test(pathname)) {
+          const { search } = new URL(request.url ?? "/", "http://localhost");
+          request.url = "/compare/index.html" + search;
           next();
           return;
         }
@@ -73,9 +77,6 @@ function tracerMarketingPages(): Plugin {
   return {
     name: "tracer-marketing-pages",
     apply: "build" as const,
-    transformIndexHtml(html) {
-      return withAvailability(html);
-    },
     buildStart() {
       moduleId = this.emitFile({ type: "chunk", id: resolve(import.meta.dirname, "src/guide.ts") });
     },
@@ -90,7 +91,6 @@ function tracerMarketingPages(): Plugin {
         "guides/google-universal-cart-uk.html",
         "guides/compare-headphone-prices.html",
         "compare/index.html",
-        "ar/index.html",
         "guides/compare.css",
         "guides/guide.css",
         "assets/landing-b/Montserrat.ttf",
@@ -104,7 +104,7 @@ function tracerMarketingPages(): Plugin {
       ]) {
         const file = readFileSync(resolve(publicRoot, path));
         const source = path.endsWith(".html")
-          ? withAvailability(file.toString("utf8")).replace("/src/guide.ts", guideScript)
+          ? file.toString("utf8").replace("/src/guide.ts", guideScript)
           : file;
         this.emitFile({ type: "asset", fileName: path, source });
       }

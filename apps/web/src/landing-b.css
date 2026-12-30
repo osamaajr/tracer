@@ -1802,14 +1802,12 @@
   font-size: .89rem;
   line-height: 1.5;
 }
-.hero-tools > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 22px; }
 .hero-tools a, .hero-tools button {
   color: #19384e;
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.hero-tools a[lang=ar] { font-size: 1.07rem; }
 .desktop-link {
   display: none;
   padding: 0;
@@ -1818,25 +1816,6 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.landing-after {
-  max-width: 560px;
-  margin: 76px auto 0;
-  text-align: center;
-}
-.landing-after h3 { margin: 0; font: 400 clamp(2rem, 4vw, 3rem)/1.18 "Tracer B Reference Serif", Georgia, serif; }
-.landing-after p { color: #4f5d69; line-height: 1.65; }
 @media (max-width: 760px), (pointer: coarse) {
   .desktop-link { display: block; }
 }
-
-.landing-shell-b .service-note {
-  width: min(900px, calc(100% - 40px));
-  margin: 16px auto 0;
-  padding: 11px 16px;
-  border-radius: 14px;
-  background: #fff6df;
-  color: #624214;
-  font: 500 .9rem/1.5 system-ui, sans-serif;
-  text-align: center;
-}
-.landing-shell-b .service-note + .hero.landing-b-hero { padding-top: 26px; }

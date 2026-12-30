@@ -153,13 +153,3 @@ kbd { border: 1px solid #d8e0e7; border-radius: 5px; padding: 1px 5px; backgroun
   .guide-footer-menu summary::after,
   .guide-footer-chevron { transition: none; }
 }
-
-.guide-main > .service-note {
-  margin: 0 0 22px;
-  padding: 11px 16px;
-  border-radius: 14px;
-  background: #fff6df;
-  color: #624214;
-  font-size: .92rem;
-  line-height: 1.55;
-}

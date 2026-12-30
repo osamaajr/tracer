@@ -33,15 +33,15 @@ export function isQA(source: string) {
 export function startAnalytics(source: string) {
   if (!import.meta.env.PROD || isQA(source)) return;
   // A handoff is its own virtual page view. Do not replace the page's URL,
-  // which would lose the open guide, language and campaign on reload.
+  // which would lose the open guide and campaign on reload.
   inject({ disableAutoTrack: true });
   const path = location.pathname.startsWith("/install-click/") ? "/" : location.pathname;
   // Give tagged calculator visits a distinct path in Vercel without adding
   // a second page view, copying arbitrary parameters or changing the address.
-  const tagged = /^\/(ar|compare)\/?$/.exec(path);
+  const calculator = /^\/compare\/?$/.test(path);
   const explicit = campaign(new URL(location.href));
-  pageview({ path: tagged && explicit === source && explicit !== "direct"
-    ? "/" + tagged[1] + "/from/" + source : path });
+  pageview({ path: calculator && explicit === source && explicit !== "direct"
+    ? "/compare/from/" + source : path });
 }
 
 export function recordInstallClick(source: string) {
@@ -49,11 +49,11 @@ export function recordInstallClick(source: string) {
   pageview({ path: "/install-click/" + source });
 }
 
-export async function copyDesktopLink(button: HTMLButtonElement, source: string, arabic = false) {
-  const url = new URL(internalLink(arabic ? "/ar/" : "/", source), "https://www.tracercart.com");
+export async function copyDesktopLink(button: HTMLButtonElement, source: string) {
+  const url = new URL(internalLink("/", source), "https://www.tracercart.com");
   try {
     await navigator.clipboard.writeText(url.href);
-    button.textContent = arabic ? "تم نسخ الرابط" : "Link copied";
+    button.textContent = "Link copied";
   } catch {
     button.textContent = url.href;
   }
