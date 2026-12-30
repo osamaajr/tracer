@@ -32,6 +32,21 @@ const productUrl =
   "https://www.johnlewis.com/sony-wh-1000xm6-wireless-bluetooth-noise-cancelling-headphones-black/p1122334";
 
 describe("GBP price parsing", () => {
+  it("preserves decimal precision and consistent thousands groups", () => {
+    expect(parsePrice(1.005)).toEqual(gbp(101));
+    expect(parsePrice(2.9e-2)).toEqual(gbp(3));
+    expect(parsePrice("£1,234,567.89")).toEqual(gbp(123456789));
+    expect(parsePrice("1 234,5 EUR")).toEqual(money(123450, "EUR"));
+    expect(parsePrice("0.01")).toEqual(gbp(1));
+  });
+
+  it("rejects malformed groups, concatenated amounts and unsafe integers", () => {
+    for (const input of ["£12..99", "1.2.3", "£12 34", "1,20,000.00", "£12.99 50", "9".repeat(20), 1e32]) {
+      expect(parsePrice(input)).toBeNull();
+    }
+    expect(() => money(Number.MAX_SAFE_INTEGER + 1, "GBP")).toThrow();
+  });
+
   it("parses UK currency strings into pence", () => {
     expect(parseGbpPrice("£349.99")).toEqual(gbp(34_999));
     expect(parseGbpPrice("£349")).toEqual(gbp(34_900));

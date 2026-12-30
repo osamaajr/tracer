@@ -13,6 +13,7 @@ export class RetailerPolicyRegistry {
   }
 }
 
-export const defaultPolicyRegistry = new RetailerPolicyRegistry([
+// Keep unrelated store policies out of clients that only use the saved-item helpers.
+export const defaultPolicyRegistry = /* @__PURE__ */ new RetailerPolicyRegistry([
   johnLewisPricePromisePolicy,
 ]);

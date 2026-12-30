@@ -7,6 +7,7 @@ export interface SavedProduct {
   canonicalUrl: string;
   savedPrice?: Money;
   imageUrl?: string;
+  colour?: string;
   externalProductId?: string;
   sku?: string;
   availability?: ProductPriceSnapshot['availability'];

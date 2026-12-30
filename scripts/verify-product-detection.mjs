@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { parseHTML } from 'linkedom/worker';
 import vm from 'node:vm';
 import process from 'node:process';
-const { URL, performance, console } = globalThis;
+const { URL, URLSearchParams, performance, console } = globalThis;
 
 const fixtures = [
   { name:'category', url:'https://www.decathlon.co.uk/accessories/sunglasses/f-color_green', price:null,
@@ -23,7 +23,7 @@ for (const bundle of ['watchlistCapture.js', 'savedMonitoringCapture.js']) {
     const { document } = parseHTML(fixture.html);
     const original = document.toString();
     let listener;
-    const context = vm.createContext({ document, location:{href:fixture.url}, URL, performance, console,
+    const context = vm.createContext({ document, location:{href:fixture.url}, URL, URLSearchParams, performance, console,
       window:{setTimeout:() => 0},
       chrome:{runtime:{onMessage:{addListener:fn => {listener=fn;},removeListener:() => {}}}},
       fetch:async () => {throw new Error('Unexpected network request');},

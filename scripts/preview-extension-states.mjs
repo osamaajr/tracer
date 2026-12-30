@@ -1,18 +1,18 @@
 import { stdout } from 'node:process';
-import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, cpSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const out = resolve(root, 'apps/web/dev-pages/extension-states');
 const extensionAssets = resolve(root, 'apps/extension/public/assets');
-rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const previewAssets = [
   'logo-panels/tracer-panel-center.png',
   'logo-panels/tracer-panel-left.png',
   'logo-panels/tracer-panel-right.png',
   'product-headphones.png',
-  'purchase-receipt-detected.png',
+  'collections.css',
+  'growth.css',
   'tracer-empty-box.webp',
   'tracer-loading.webp',
   'tracer-outline.webp',
@@ -22,73 +22,41 @@ for (const asset of previewAssets) {
   mkdirSync(dirname(target), { recursive: true });
   cpSync(resolve(extensionAssets, asset), target);
 }
-const states = ['detecting', 'empty', 'incomplete', 'detected', 'review', 'protected', 'offline-saved', 'duplicate', 'items', 'items-paused', 'items-empty', 'detail', 'settings', 'clear-confirmation', 'watchlist', 'watchlist-saved', 'watchlist-duplicate', 'saved-items', 'saved-empty'];
+const states = ['detecting', 'empty', 'watchlist', 'watchlist-saved', 'watchlist-duplicate', 'saved-items', 'saved-empty', 'collections', 'settings', 'clear-confirmation'];
 const source = readFileSync(resolve(root, 'apps/extension/popup.html'), 'utf8');
 const preview = `
 <style>body{margin:0 auto;box-shadow:none}.preview-label{font:600 11px/1.2 system-ui;text-align:center;padding:9px;background:#fffdfa;color:#596777;letter-spacing:.02em}</style>
 <script>
-const state = new URLSearchParams(location.search).get('state') || 'detected';
+const state = new URLSearchParams(location.search).get('state') || 'watchlist';
 document.title = 'Tracer · ' + state + ' preview';
 const app = document.getElementById('app');
-app.dataset.screen = state === 'items-empty' || state === 'items-paused' ? 'items' : state === 'clear-confirmation' ? 'settings' : state === 'offline-saved' ? 'protected' : state;
+app.dataset.screen = state === 'clear-confirmation' ? 'settings' : state;
+app.dataset.collectionsEnabled = 'true';
 const set = (id,text) => {const el=document.getElementById(id);if(el)el.textContent=text;};
-set('productName','Sony WH-1000XM5');set('summaryProductName','Sony WH-1000XM5');set('totalPaid','£349.99');set('summaryPaid','£349.99');set('retailer','John Lewis');set('windowValue','Known retailer eligibility');
-set('detailName','Sony WH-1000XM5');
-if(state==='incomplete'){set('stateTitle','A few details are missing.');set('stateCopy','Review the purchase details before protecting this item.');}
-if(state==='offline-saved'){set('successTitle','Purchase saved');set('successCopy','Saved on this device. Monitoring will start automatically when it’s back online.');set('summaryStatus','Watching');}
-if(state==='duplicate'){document.querySelectorAll('.success-hero h1').forEach(el=>el.textContent='Already protected.');}
-if(state==='review'){document.getElementById('reviewPanel').dataset.visible='true';document.getElementById('reviewProductName').value='Sony WH-1000XM5';document.getElementById('reviewPrice').value='349.99';document.getElementById('reviewDate').value='2026-09-11T10:00';document.getElementById('reviewUrl').value='https://www.johnlewis.com/';}
-if(state==='items'){set('itemsCount','1 item');document.getElementById('itemsList').innerHTML='<button class="item-row" data-alert="true" data-paused="false"><span><strong>Sony WH-1000XM5</strong><span>● Price dropped</span></span><em>£30</em><i>›</i></button>';}
-if(state==='items-paused'){set('itemsCount','1 item');document.getElementById('itemsList').innerHTML='<button class="item-row" data-alert="false" data-paused="true"><span><strong>Sony WH-1000XM5</strong><span>● Paused</span></span><em></em><i>›</i></button>';}
-if(state==='items-empty'){set('itemsCount','0 items');document.getElementById('itemsList').innerHTML='<div class="items-message"><strong>No protected purchases yet</strong><span>Protect a purchase after checkout to see it here.</span></div>';}
-if(state==='detail'){
-  const imageWrap=document.getElementById('detailImageWrap'), image=document.getElementById('detailImage');
-  if(imageWrap&&image){imageWrap.hidden=false;image.src='/extension-states/assets/product-headphones.png';image.alt='Sony WH-1000XM5 product image';}
-  const retailer=document.getElementById('detailRetailer');
-  if(retailer){retailer.hidden=false;retailer.href='https://www.johnlewis.com';retailer.textContent='John Lewis · View store';}
-  const retailerText=document.getElementById('detailRetailerText');if(retailerText)retailerText.hidden=true;
-  document.getElementById('detailPaid').textContent='£349.99';
-  document.getElementById('detailPaidDate').textContent='Ordered 22 Sep';
-  document.getElementById('detailCurrentPrice').textContent='£319.99';
-  document.getElementById('detailPriceNote').textContent='£30.00 less than you paid';
-  document.getElementById('detailPriceCard').dataset.alert='true';
-  document.getElementById('detailChartSummary').textContent='Last checked 22 Sep';
-  document.getElementById('detailMonitoringInsight').textContent='Last checked 22 Sep';
-  document.getElementById('detailMonitoringState').textContent='Automatic';
-  document.getElementById('detailProductAction').href='https://www.johnlewis.com';
-  document.getElementById('detailProductAction').hidden=false;
-  document.getElementById('detailProductSummary').textContent='John Lewis';
-  document.getElementById('detailAlertsSwitch').setAttribute('aria-checked','true');
-  document.getElementById('detailAlertsSummary').textContent='On';
-  const chart=document.getElementById('detailPriceChart');
-  chart.innerHTML='<line class="chart-grid" x1="52" x2="310" y1="18" y2="18"/><line class="chart-grid" x1="52" x2="310" y1="60" y2="60"/><line class="chart-grid" x1="52" x2="310" y1="102" y2="102"/><text class="chart-axis-label" x="0" y="21">£360</text><text class="chart-axis-label" x="0" y="63">£340</text><text class="chart-axis-label" x="0" y="105">£320</text><path class="chart-area" d="M54 35 L110 42 L168 58 L222 79 L265 91 L307 96 L307 101 L54 101Z"/><path class="chart-line" d="M54 35 L110 42 L168 58 L222 79 L265 91 L307 96"/><circle class="chart-point chart-point--purchase" cx="54" cy="35" r="3.3"/><circle class="chart-point" cx="307" cy="96" r="2.8"/><text class="chart-axis-label" x="54" y="132">Mar</text><text class="chart-axis-label" x="180" y="132" text-anchor="middle">Jun</text><text class="chart-axis-label" x="307" y="132" text-anchor="end">Sep</text>';
-}
-if(state==='clear-confirmation'){document.getElementById('clearPurchasesPill').dataset.confirming='true';document.getElementById('clearConfirmation').hidden=false;}
 const wireClearAction=(pillId,buttonId,confirmationId,cancelId,confirmId,messageId,onConfirm)=>{const pill=document.getElementById(pillId),button=document.getElementById(buttonId),confirmation=document.getElementById(confirmationId),cancel=document.getElementById(cancelId),confirm=document.getElementById(confirmId),message=document.getElementById(messageId);if(!pill||!button||!confirmation||!cancel||!confirm||!message)return;const hide=()=>{pill.dataset.confirming='false';button.setAttribute('aria-expanded','false');button.inert=false;confirmation.inert=true;confirm.disabled=false;cancel.disabled=false;button.disabled=false;message.dataset.error='false';};const show=()=>{message.textContent='This can’t be undone.';message.dataset.error='false';pill.dataset.confirming='true';button.setAttribute('aria-expanded','true');button.inert=true;confirmation.inert=false;confirm.focus();};button.addEventListener('click',show);cancel.addEventListener('click',hide);confirm.addEventListener('click',()=>{if(confirm.disabled)return;confirm.disabled=true;onConfirm();hide();});if(pill.dataset.confirming==='true'){confirmation.inert=false;button.inert=true;}};
-wireClearAction('clearPurchasesPill','clearProtectedPurchases','clearConfirmation','cancelClearPurchases','confirmClearPurchases','clearConfirmationMessage',()=>{set('itemsCount','0 items');set('menuItemsCount','(0)');const list=document.getElementById('itemsList');if(list)list.innerHTML='<div class="items-message"><strong>No protected purchases</strong><span>Items you protect will appear here.</span></div>';});
 wireClearAction('clearSavedPill','clearSavedItems','clearSavedConfirmation','cancelClearSaved','confirmClearSaved','clearSavedConfirmationMessage',()=>{set('itemsCount','0 items');const list=document.getElementById('itemsList');if(list)list.innerHTML='<div class="items-message"><strong>A place for your maybes.</strong><span>Open Tracer on a product page and choose Save to Tracer.</span></div>';});
+if(state==='clear-confirmation') document.getElementById('clearSavedItems').click();
+if(state==='collections') {
+  app.dataset.screen='items';
+  document.getElementById('savedTab').setAttribute('aria-pressed','false');
+  document.getElementById('collectionsTab').setAttribute('aria-pressed','true');
+  set('itemsCount','0 collections');
+  document.getElementById('itemsList').innerHTML='<div class="items-message"><strong>Start a collection</strong><span>Organise your saved items into folders.</span></div>';
+}
 if(state.startsWith('watchlist')) {
   app.dataset.screen='watchlist';
-  document.getElementById('watchProduct').innerHTML='<img src="/extension-states/assets/product-headphones.png" alt=""><strong>Women’s Light beige/Gingham check Oversized flannel shirt | H&amp;M GB</strong><p>H&amp;M</p><p class="saved-price">£37.99 · price when saved</p>';
+  document.getElementById('watchProduct').innerHTML='<img src="/extension-states/assets/product-headphones.png" alt=""><strong>Sony WH-1000XM5</strong><p>johnlewis.com</p><p class="saved-price">£349.99 · price when saved</p>';
   if(state!=='watchlist') {
     set('watchHeading',state==='watchlist-duplicate'?'Already saved.':state==='watchlist'?'Save for later.':'Saved.');
     set('saveToTracer',state==='watchlist-duplicate'?'Already saved':'Saved');
     document.getElementById('saveToTracer').dataset.status=state==='watchlist-duplicate'?'existing':'saved';
     document.getElementById('saveToTracer').disabled=true;
-    set('watchFeedback','Find it in Your items → Saved. Buy it, then protect your purchase with Tracer.');
-    if(state==='watchlist-saved') {
-      const burst=document.getElementById('watchlistConfetti');
-      const pieces=[...document.getElementById('confetti').children].map(piece=>piece.cloneNode(true));
-      burst.replaceChildren(...pieces);
-      app.dataset.celebrate='true';
-      setTimeout(()=>{app.dataset.celebrate='false';},1800);
-    }
+    set('watchFeedback','Find it in Your items → Saved.');
   }
 }
 if(state==='saved-items'||state==='saved-empty') {
   app.dataset.screen='items';
   document.getElementById('savedTab').setAttribute('aria-pressed','true');
-  document.getElementById('protectedTab').setAttribute('aria-pressed','false');
   set('itemsCount',state==='saved-items'?'1 item':'0 items');
   document.getElementById('itemsList').innerHTML=state==='saved-empty'?'<div class="items-message"><strong>A place for your maybes.</strong><span>Open Tracer on a product page and choose Save to Tracer.</span></div>':'<article class="saved-row" data-has-image="true"><img src="/extension-states/assets/product-headphones.png" alt=""><div class="saved-copy"><strong>Sony WH-1000XM5</strong><p>johnlewis.com</p><p>£349.99 · price when saved</p></div><footer><a href="https://www.johnlewis.com" target="_blank" rel="noopener noreferrer" aria-label="Open item">Open item <span class="open-item-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5M8 8l6-6M13 9v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a><button type="button">Remove</button></footer></article>';
 }
@@ -136,7 +104,7 @@ writeFileSync(`${out}/index.html`, `<!doctype html>
 </head>
 <body>
   <header>
-    <div><img src="/assets/landing-b/tracer-wordmark-outline-transparent.png" alt="Tracer" /><h1>Extension states</h1><p>Every popup state, using the refreshed Landing B visual language.</p></div>
+    <div><img src="/assets/landing-b/tracer-wordmark-outline-transparent.png" alt="Tracer" /><h1>Extension states</h1><p>Product saving, collections and settings with sample data.</p></div>
     <div class="count">${states.length} states</div>
   </header>
   <main>${cards}</main>

@@ -10,6 +10,12 @@ const item: SavedItem = {
   savedAt: "2026-10-05T12:00:00.000Z", savedPrice: money(4499), currentPrice: money(4499),
   monitoringStatus: "watching", status: "saved",
 };
+function unpricedItem(): SavedItem {
+  const missing = { ...item, id: "missing" };
+  delete missing.savedPrice;
+  delete missing.currentPrice;
+  return missing;
+}
 function setup(items: SavedItem[] = [item], enabled = true) {
   const stored: Record<string, unknown> = { [watchlistKey]: structuredClone(items) };
   const watchlist = new WatchlistRepository({ get: async () => stored, set: async (value) => { Object.assign(stored, value); } });
@@ -127,7 +133,7 @@ describe("tab-free saved-item monitoring", () => {
     expect(protectedItem.dependencies.checkPrice).not.toHaveBeenCalled();
   });
   it("retries only unavailable items and establishes a missing baseline", async () => {
-    const { watchlist, dependencies } = setup([item, { ...item, id: "missing", savedPrice: undefined, currentPrice: undefined, monitoringStatus: "unavailable" }]);
+    const { watchlist, dependencies } = setup([item, { ...unpricedItem(), monitoringStatus: "unavailable" }]);
     await monitorSavedItems(watchlist, dependencies, "unavailable");
     expect(dependencies.checkPrice).toHaveBeenCalledTimes(1);
     expect((await watchlist.list()).find((x) => x.id === "missing")).toMatchObject({ savedPrice: money(3499), currentPrice: money(3499), monitoringStatus: "watching" });
@@ -146,7 +152,7 @@ describe("tab-free saved-item monitoring", () => {
     expect(tabs.remove).not.toHaveBeenCalled();
   });
   it("marks an unpriced failure unavailable and continues checking other items", async () => {
-    const { watchlist, dependencies } = setup([{ ...item, id: "missing", savedPrice: undefined, currentPrice: undefined }, item]);
+    const { watchlist, dependencies } = setup([unpricedItem(), item]);
     dependencies.checkPrice.mockImplementation(async (target: SavedItem) => {
       if (target.id === "missing") throw new Error("offline");
       return { ...target, savedPrice: money(3499) };

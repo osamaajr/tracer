@@ -5,6 +5,12 @@ import { spawnSync } from "node:child_process";
 
 const extensionRoot = resolve(import.meta.dirname, "..");
 const outputName = process.env.TRACER_EXTENSION_OUTPUT_DIR ?? "dist";
+// The swap below recursively removes the previous output. Never allow it to
+// select source folders or arbitrary paths supplied by the environment.
+if (!/^(?:release|dist(?:-[a-z0-9_-]+)?)$/.test(outputName)) {
+  throw new Error("Use dist, a dist- prefixed preview directory, or release for extension output");
+}
+if (outputName === "release") await import("./validate-release.mjs");
 const outDir = resolve(extensionRoot, outputName);
 const nextDir = resolve(extensionRoot, `.${outputName}-next`);
 const previousDir = resolve(extensionRoot, `.${outputName}-previous`);
@@ -18,7 +24,6 @@ const definitions = [
   `--define:import.meta.env.VITE_TRACER_DASHBOARD_BASE_URL=${JSON.stringify(process.env.VITE_TRACER_DASHBOARD_BASE_URL ?? "http://127.0.0.1:5173")}`,
   `--define:import.meta.env.VITE_TRACER_USER_ID=${JSON.stringify(process.env.VITE_TRACER_USER_ID ?? "dev-user-tracer")}`,
   `--define:import.meta.env.VITE_TRACER_SAVED_PRICE_DROP_OVERRIDES=${JSON.stringify(process.env.VITE_TRACER_SAVED_PRICE_DROP_OVERRIDES ?? "{}")}`,
-  `--define:import.meta.env.VITE_TRACER_COLLECTIONS_PREVIEW=${JSON.stringify(process.env.VITE_TRACER_COLLECTIONS_PREVIEW === "1")}`,
 ];
 
 function bundle(entry, output, format, globalName) {
@@ -59,18 +64,12 @@ try {
     const manifestPath = resolve(nextDir, "manifest.json");
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     manifest.host_permissions = manifest.host_permissions.filter((pattern) => pattern.startsWith("https://"));
-    for (const script of manifest.content_scripts) {
-      script.matches = script.matches.filter((pattern) => pattern.startsWith("https://"));
-    }
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   }
 
   bundle("background", "background.js", "esm");
   bundle("popup", "popup.js", "esm");
-  bundle("storePriceCheck", "storePriceCheck.js", "esm");
-  for (const name of ["contentScript", "genericCapture", "watchlistCapture"]) {
-    bundle(name, `${name}.js`, "iife", `Tracer_${name}`);
-  }
+  bundle("watchlistCapture", "watchlistCapture.js", "iife", "Tracer_watchlistCapture");
   bundle("savedMonitoringCapture", "savedMonitoringCapture.js", "iife", "Tracer_savedMonitoringCapture");
   const monitorCapturePath = resolve(nextDir, "savedMonitoringCapture.js");
   await writeFile(monitorCapturePath, `${await readFile(monitorCapturePath, "utf8")}\nTracer_savedMonitoringCapture.readSavedMonitoringProduct();\n`);

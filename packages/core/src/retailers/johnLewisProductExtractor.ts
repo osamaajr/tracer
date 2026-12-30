@@ -1,3 +1,4 @@
+import { johnLewisVariant } from "./johnLewisVariant";
 import { parseGbpPrice } from "../domain/money";
 import type { ProductPriceSnapshot } from "../domain/types";
 import { asRecord, extractJsonLdObjects, flattenJsonLd, firstString, jsonLdHasType } from "./jsonLd";
@@ -13,9 +14,11 @@ export function extractJohnLewisProductFromDocument(
   const normalized = normalizeRetailerUrl("john-lewis", productUrl, {
     requireProductUrl: true,
   });
-  const productNodes = flattenJsonLd(extractJsonLdObjects(document))
-    .filter((value) => jsonLdHasType(value, "Product"));
-  const jsonLdProduct = findJohnLewisProduct(productNodes, document, productUrl, expectedProductName);
+  const nodes = flattenJsonLd(extractJsonLdObjects(document));
+  const variant = johnLewisVariant(nodes, normalized.url);
+  if (variant === null) return null;
+  const productNodes = nodes.filter((value) => jsonLdHasType(value, "Product"));
+  const jsonLdProduct = variant ?? findJohnLewisProduct(productNodes, document, productUrl, expectedProductName);
   if (productNodes.length > 0 && !jsonLdProduct) return null;
   const offer = getOffer(jsonLdProduct);
   const name =

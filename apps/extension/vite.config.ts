@@ -7,7 +7,7 @@ export default defineConfig({
     name: "standalone-content-scripts",
     async closeBundle() {
       // Chrome injects these as classic scripts, so they cannot import shared chunks.
-      for (const name of ["contentScript", "genericCapture", "watchlistCapture", "savedMonitoringCapture"]) {
+      for (const name of ["watchlistCapture", "savedMonitoringCapture"]) {
         await build({
           configFile: false,
           publicDir: false,
@@ -35,8 +35,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         background: resolve(import.meta.dirname, "src/background.ts"),
-        contentScript: resolve(import.meta.dirname, "src/contentScript.ts"),
-        genericCapture: resolve(import.meta.dirname, "src/genericCapture.ts"),
         popup: resolve(import.meta.dirname, "popup.html"),
       },
       output: {

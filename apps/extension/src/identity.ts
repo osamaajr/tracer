@@ -22,7 +22,7 @@ async function readIdentity(): Promise<string> {
   }
 
   // The popup and service worker can start together. A Web Lock prevents them
-  // from creating two identities and orphaning the first protected purchase.
+  // from creating two identities and orphaning the first saved watch.
   return navigator.locks.request("tracer-installation-identity", async () => {
     const stored = await chrome.storage.local.get("tracerUserId");
     const configured = typeof stored.tracerUserId === "string" ? stored.tracerUserId : "";

@@ -1,4 +1,4 @@
-import { normalizeSavedUrl, savedMatchesPurchase, type SavedItem, type SavedProduct, type PurchaseDraft, type PurchaseRecord, type ProductRecord } from '@tracer/core';
+import { sameSavedUrl, normalizeSavedUrl, type SavedItem, type SavedProduct } from '@tracer/core';
 import { assertUniqueCollectionName, collectionLimit, collectionName, collectionsKey, collectionStorage, pruneCollectionItems, readCollections, uniqueIds, type CollectionsSnapshot, type ItemCollection } from './collections';
 
 export const watchlistKey = 'tracerWatchlistV1';
@@ -27,7 +27,13 @@ export class WatchlistRepository {
   }
   async all(): Promise<SavedItem[]> {
     const data = await this.storage.get(watchlistKey);
-    return Array.isArray(data[watchlistKey]) ? data[watchlistKey] as SavedItem[] : [];
+    const value = data[watchlistKey];
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.some(item => !item || typeof item.id !== 'string' ||
+        !['saved', 'protected'].includes(item.status))) {
+      throw new Error('Saved items could not be read. The original data has been kept.');
+    }
+    return value as SavedItem[];
   }
   async list(): Promise<SavedItem[]> {
     await this.queue;
@@ -110,7 +116,7 @@ export class WatchlistRepository {
     return this.mutate(async items => {
       const canonicalUrl = normalizeSavedUrl(product.canonicalUrl);
       if (!product.name?.trim() || product.name.length > 300) throw new Error('A product name is required.');
-      const existing = items.find(item => item.status === 'saved' && item.canonicalUrl === canonicalUrl);
+      const existing = items.find(item => item.status === 'saved' && sameSavedUrl(item.canonicalUrl, canonicalUrl));
       if (existing) {
         if (!existing.savedPrice && product.savedPrice) {
           const availability = product.availability && product.availability !== 'unknown' ? product.availability : existing.availability ?? 'unknown';
@@ -132,6 +138,15 @@ export class WatchlistRepository {
   clearSaved(): Promise<void> {
     return this.mutate(async items => {
       await this.storage.set(await this.removalStorage(items.filter(item => item.status !== 'saved')));
+    });
+  }
+  /** Re-read under the writer queue so a network reply cannot undo local edits. */
+  reconcileSaved(transform: (item: SavedItem) => SavedItem): Promise<void> {
+    return this.mutate(async items => {
+      const next = items.map(item => item.status === 'saved' ? transform(item) : item);
+      if (next.some((item, index) => item !== items[index])) {
+        await this.storage.set({ [watchlistKey]: next });
+      }
     });
   }
   updateMonitoring(id: string, update: MonitoringUpdate): Promise<SavedItem | null> {
@@ -159,37 +174,5 @@ export class WatchlistRepository {
       await this.storage.set({[watchlistKey]: all});
       return next;
     });
-  }
-  connect(draft: Pick<PurchaseDraft, "retailerId" | "storeHost" | "lineItems">, protectionId: string): Promise<void> {
-    return this.mutate(async items => {
-      const next = items.map(item => item.status === 'saved' && draft.lineItems.some(line => savedMatchesPurchase(item, draft, line))
-        ? {...item, status: 'protected' as const, protectionId, protectedAt: new Date().toISOString()} : item);
-      await this.storage.set({[watchlistKey]: next});
-    });
-  }
-}
-
-
-export interface AcceptedProtectionResponse {
-  accepted?: Array<{purchase?: PurchaseRecord; product?: ProductRecord}>;
-}
-
-/** Optional reconciliation cannot turn a successful protection into a failure. */
-export async function connectAcceptedSavedItems(repository: WatchlistRepository, body: AcceptedProtectionResponse): Promise<void> {
-  for (const accepted of body.accepted ?? []) {
-    const purchase = accepted.purchase;
-    if (!purchase?.id || !purchase.productUrl) continue;
-    await repository.connect({
-      retailerId: purchase.retailerId,
-      storeHost: purchase.storeHost,
-      lineItems: [{
-        productName: purchase.productName,
-        productUrl: purchase.productUrl,
-        pricePaid: purchase.pricePaid,
-        quantity: purchase.quantity,
-        ...(purchase.externalProductId ? {externalProductId: purchase.externalProductId} : {}),
-        ...(accepted.product?.sku ? {sku: accepted.product.sku} : {}),
-      }],
-    }, purchase.id).catch(() => undefined);
   }
 }

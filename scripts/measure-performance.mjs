@@ -31,7 +31,7 @@ try {
   }
   stdout.write(JSON.stringify({currencyFormatting:{callsPerSample:5000,samples,medianMs:{original:median(samples.original),optimized:median(samples.optimized)}}})+"\n");
   const directories={optimized:resolve(root,"apps/extension/dist"),...(argv[2]?{baseline:resolve(argv[2])}:{})};
-  for(const name of ["popup","background","storePriceCheck","contentScript","genericCapture","watchlistCapture"]) {
+  for(const name of ["popup","background","watchlistCapture"]) {
     const result={name};
     for(const [phase,directory] of Object.entries(directories)) {
       const source=readFileSync(join(directory,`${name}.js`),"utf8");

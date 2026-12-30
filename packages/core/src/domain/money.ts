@@ -7,7 +7,7 @@ export function money(amountMinor: number, currency: string): Money {
     throw new Error("Currency must be an ISO 4217-style 3-letter code");
   }
 
-  if (!Number.isInteger(amountMinor) || amountMinor < 0) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) {
     throw new Error("Money amount must be a non-negative integer minor-unit value");
   }
 
@@ -31,7 +31,10 @@ export function parsePrice(
       return null;
     }
 
-    return money(Math.round(value * 100), fallbackCurrency);
+    // Shift the decimal point before rounding (1.005 * 100 loses half a penny).
+    const [digits, exponent] = value.toString().split("e");
+    const minor = Math.round(Number(String(digits) + "e" + (Number(exponent ?? 0) + 2)));
+    return Number.isSafeInteger(minor) ? money(minor, fallbackCurrency) : null;
   }
 
   if (!value) {
@@ -56,39 +59,22 @@ export function parsePrice(
   if (!rawNumber) {
     return null;
   }
-  const amount = parseLocalizedAmount(rawNumber);
-  if (amount === null) {
-    return null;
-  }
-  return money(Math.round(amount * 100), inferCurrency(normalised, fallbackCurrency));
+  const minor = parseLocalizedMinor(rawNumber);
+  return minor === null ? null : money(minor, inferCurrency(normalised, fallbackCurrency));
 }
 
-function parseLocalizedAmount(raw: string): number | null {
-  const compact = raw.replace(/\s/g, "");
-  if (!/^\d[\d.,]*$/.test(compact)) return null;
-
-  const lastComma = compact.lastIndexOf(",");
-  const lastDot = compact.lastIndexOf(".");
-  let decimalSeparator = "";
-  if (lastComma >= 0 && lastDot >= 0) {
-    decimalSeparator = lastComma > lastDot ? "," : ".";
-  } else {
-    const separator = lastComma >= 0 ? "," : lastDot >= 0 ? "." : "";
-    if (separator) {
-      const digitsAfter = compact.length - compact.lastIndexOf(separator) - 1;
-      if (digitsAfter === 1 || digitsAfter === 2) decimalSeparator = separator;
-    }
+function parseLocalizedMinor(raw: string): number | null {
+  // A single trailing one- or two-digit group is fractional. Any remaining
+  // separators must group thousands consistently, never join separate prices.
+  const decimal = /([.,])(\d{1,2})$/.exec(raw);
+  const whole = decimal ? raw.slice(0, decimal.index) : raw;
+  if (!/^\d+$/.test(whole)) {
+    const groups = /^\d{1,3}([., ])\d{3}(?:\1\d{3})*$/.exec(whole);
+    if (!groups || groups[1] === decimal?.[1]) return null;
   }
-
-  let normalized: string;
-  if (decimalSeparator) {
-    const decimalIndex = compact.lastIndexOf(decimalSeparator);
-    normalized = `${compact.slice(0, decimalIndex).replace(/[.,]/g, "")}.${compact.slice(decimalIndex + 1)}`;
-  } else {
-    normalized = compact.replace(/[.,]/g, "");
-  }
-  const amount = Number(normalized);
-  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+  const digits = whole.replace(/[., ]/g, "");
+  const minor = Number(digits + (decimal?.[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(minor) ? minor : null;
 }
 
 export function subtractMoney(left: Money, right: Money): Money {
