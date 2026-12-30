@@ -23,7 +23,7 @@ async function start(): Promise<void> {
     : new FileTracerRepository(config.dataFile);
   // Connect on the first real request so a database outage can return HTTP 503.
   const priceFetcher = new HttpPriceFetcher();
-  const server = await createTracerServer({ config, repository, priceFetcher });
+  const server = await createTracerServer({ config, repository });
   let stopMonitoring: () => void = () => undefined;
   server.addHook("onClose", async () => {
     stopMonitoring();

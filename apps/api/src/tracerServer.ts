@@ -3,63 +3,32 @@ import { memoryGrowthStore, registerGrowth } from "./growth";
 import cors from "@fastify/cors";
 import Fastify, {
   type FastifyInstance,
-  type FastifyReply,
-  type FastifyRequest,
 } from "fastify";
 import { z } from "zod";
 import {
-  findProtectedPurchaseForDraft,
   formatMoney,
-  protectPurchase,
-  runPriceMonitoringCycle,
-  updateOpportunityStatus,
-  validatePurchaseDraft,
   type TracerRepository,
   type ActivityEventRecord,
   type PriceFetcher,
-  type PurchaseDraft,
-  type PurchaseLineItemDraft,
   normalizeSavedUrl,
   type SavedItem,
 } from "@tracer/core";
 import { requireAuthenticatedUser } from "./auth";
 import { type ApiConfig, loadConfig, maintenanceEnabled } from "./config";
-import { createDevFixturePriceFetcher } from "./devFixturePriceFetcher";
 import { HttpPriceFetcher } from "./httpPriceFetcher";
 import { FileTracerRepository } from "./repositories/fileTracerRepository";
 import { PostgresTracerRepository } from "./repositories/postgresTracerRepository";
 import { runSavedWatchCycle } from './savedWatchMonitor';
 import { registerApiRateLimit } from "./rateLimit";
-import {
-  devMonitoringQuerySchema,
-  lineItemSchema,
-  monitoringSettingsSchema,
-  opportunityParamsSchema,
-  protectPurchaseRequestSchema,
-  purchaseDraftSchema,
-  purchaseParamsSchema,
-} from "./schemas";
-import {
-  derivePurchaseMonitoringState,
-  isActionableOpportunityStatus,
-  readMoney,
-  serializeActivityEvent,
-  serializeOpportunity,
-} from "./serializers";
+import { monitoringSettingsSchema, purchaseParamsSchema } from "./schemas";
+import { serializeActivityEvent } from "./serializers";
 
 export interface CreateServerOptions {
   config?: ApiConfig;
   repository?: TracerRepository;
-  priceFetcher?: PriceFetcher;
   savedPriceFetcher?: PriceFetcher;
   savedWatchRepository?: FileTracerRepository;
 }
-
-type OpportunityRouteRequest = FastifyRequest<{
-  Params: {
-    opportunityId: string;
-  };
-}>;
 
 const savedWatchlistSchema = z.object({
   monitoringEnabled: z.boolean(),
@@ -93,8 +62,6 @@ export async function createTracerServer(
   const repository = options.repository ?? (config.databaseUrl
     ? new PostgresTracerRepository(config.databaseUrl, config.databaseProvider === "supabase")
     : new FileTracerRepository(config.dataFile));
-  const configuredPriceFetcher = options.priceFetcher;
-  const livePriceFetcher = configuredPriceFetcher ?? new HttpPriceFetcher();
   const savedWatchRepository = options.savedWatchRepository ?? (repository instanceof FileTracerRepository ? repository : null);
   const savedPriceFetcher = options.savedPriceFetcher ?? new HttpPriceFetcher({
     maxAttempts: 1, requestTimeoutMs: 6_000,
@@ -153,13 +120,22 @@ export async function createTracerServer(
     return { ok: true, service: "tracer-api" };
   });
 
-  app.get("/api/cron/monitor", async (request, reply) => {
-    if (!config.cronSecret || request.headers.authorization !== `Bearer ${config.cronSecret}`) {
-      return reply.code(401).send({ error: "authentication_required" });
-    }
-    const summary = await runPriceMonitoringCycle({ repository, priceFetcher: livePriceFetcher });
-    return { ok: true, summary };
-  });
+  // A legacy extension may still post a receipt. End these requests before
+  // parsing the body, reading a database or contacting a retailer.
+  const retiredRoutes = [
+    "/api/purchases/protect", "/api/purchases/protection-status",
+    "/api/purchases/:purchaseId/check-price", "/api/opportunities/:opportunityId/viewed",
+    "/api/opportunities/:opportunityId/claim-clicked", "/api/opportunities/:opportunityId/dismiss",
+    "/api/monitoring/run", "/api/dev/run-monitoring",
+  ];
+  for (const url of [...retiredRoutes, "/api/cron/monitor"]) {
+    app.route({
+      method: url === "/api/cron/monitor" ? "GET" : "POST", url,
+      onRequest: async (_request, reply) => reply.code(410).header("cache-control", "no-store")
+        .send({ error: "purchase_protection_retired" }),
+      handler: async (_request, reply) => reply.code(410).send(),
+    });
+  }
 
   app.get('/api/cron/saved', async (request, reply) => {
     if (!config.cronSecret || request.headers.authorization !== `Bearer ${config.cronSecret}`) {
@@ -202,75 +178,6 @@ export async function createTracerServer(
     return { items: watches.map(({ userId: _userId, lastSyncedAt: _syncedAt, ...item }) => item) };
   });
 
-  app.post("/api/purchases/protect", async (request, reply) => {
-    const user = requireAuthenticatedUser(request, config);
-    const parsed = protectPurchaseRequestSchema.safeParse(request.body);
-
-    if (!parsed.success) {
-      return reply.code(400).send({
-        error: "invalid_request",
-        details: parsed.error.flatten(),
-      });
-    }
-
-    const purchaseDraft = toPurchaseDraft(parsed.data.purchaseDraft);
-    const validationErrors = validatePurchaseDraft(purchaseDraft);
-    if (validationErrors.length > 0) {
-      return reply.code(422).send({
-        error: "unsupported_purchase",
-        details: validationErrors,
-      });
-    }
-
-    const result = await protectPurchase(repository, {
-      userId: user.id,
-      draft: purchaseDraft,
-    });
-
-    const statusCode = result.accepted.length > 0 ? 201 : 422;
-    return reply.code(statusCode).send({
-      userId: user.id,
-      ...result,
-    });
-  });
-
-  app.post("/api/purchases/protection-status", async (request, reply) => {
-    const user = requireAuthenticatedUser(request, config);
-    const parsed = protectPurchaseRequestSchema.safeParse(request.body);
-
-    if (!parsed.success) {
-      return reply.code(400).send({
-        error: "invalid_request",
-        details: parsed.error.flatten(),
-      });
-    }
-
-    const purchaseDraft = toPurchaseDraft(parsed.data.purchaseDraft);
-    const validationErrors = validatePurchaseDraft(purchaseDraft);
-    if (validationErrors.length > 0) {
-      return reply.code(422).send({
-        error: "unsupported_purchase",
-        details: validationErrors,
-      });
-    }
-
-    const result = await findProtectedPurchaseForDraft(repository, {
-      userId: user.id,
-      draft: purchaseDraft,
-    });
-
-    return {
-      userId: user.id,
-      ...result,
-      purchase: result.purchase
-        ? {
-            ...result.purchase,
-            pricePaidDisplay: formatMoney(result.purchase.orderTotalPaid ?? result.purchase.pricePaid),
-          }
-        : null,
-    };
-  });
-
   app.get("/api/settings", async (request) => {
     const user = requireAuthenticatedUser(request, config);
     const monitoring = await repository.getMonitoringPreference(user.id);
@@ -287,7 +194,6 @@ export async function createTracerServer(
       });
     }
 
-    const previous = await repository.getMonitoringPreference(user.id);
     const now = new Date().toISOString();
     const monitoring = await repository.setMonitoringEnabled(
       user.id,
@@ -295,37 +201,18 @@ export async function createTracerServer(
       now,
     );
 
-    if (previous.enabled !== monitoring.enabled) {
-      const purchases = await repository.listPurchasesForUser(user.id);
-      const type = monitoring.enabled ? "monitoring_resumed" : "monitoring_paused";
-      for (const purchase of purchases.filter(
-        (candidate) => candidate.protectionStatus === "active",
-      )) {
-        await repository.recordActivityEvent({
-          userId: user.id,
-          purchaseId: purchase.id,
-          productId: purchase.productId,
-          type,
-          occurredAt: now,
-          createdAt: now,
-          metadata: {},
-          dedupeKey: `${purchase.id}:${type}:${now}`,
-        });
-      }
-    }
-
     return { userId: user.id, monitoringEnabled: monitoring.enabled };
   });
 
+  // Read and delete access for the original installation only. Keep legacy
+  // rows intact for encrypted exports, including any historical opportunities.
   app.get("/api/dashboard", async (request) => {
     const user = requireAuthenticatedUser(request, config);
     const view = repository instanceof PostgresTracerRepository ? await repository.snapshot(user.id, "dashboard") : repository;
     const purchases = await view.listPurchasesForUser(user.id);
-    const monitoring = await view.getMonitoringPreference(user.id);
     const products = await view.listProductsByIds(
       purchases.map((purchase) => purchase.productId),
     );
-    const opportunities = await view.listOpportunitiesForUser(user.id);
     const latestObservations = await view.listLatestObservationsByProductIds(
       purchases.map((purchase) => purchase.productId),
     );
@@ -350,13 +237,6 @@ export async function createTracerServer(
         const latest = latestByProductId.get(purchase.productId);
         const product = productById.get(purchase.productId);
         const purchaseActivity = activityByPurchaseId.get(purchase.id) ?? [];
-        const state = derivePurchaseMonitoringState({
-          purchase,
-          latest,
-          activity: purchaseActivity,
-          monitoringEnabled: monitoring.enabled,
-        });
-
         return {
           ...purchase,
           imageUrl: product?.imageUrl ?? null,
@@ -366,17 +246,17 @@ export async function createTracerServer(
           currentPrice: latest?.price ?? null,
           currentPriceDisplay: latest ? formatMoney(latest.price) : null,
           lastCheckedAt: latest?.observedAt ?? null,
-          monitoringStatus: state.status,
-          saving: state.saving,
-          savingDisplay: state.saving ? formatMoney(state.saving) : null,
-          savingPercentageBps: state.savingPercentageBps,
-          priceDropDetectedAt: state.priceDropDetectedAt,
+          monitoringStatus: "monitoring_paused",
+          saving: null,
+          savingDisplay: null,
+          savingPercentageBps: null,
+          priceDropDetectedAt: null,
           recentActivity: purchaseActivity
             .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt))
             .map((event) => serializeActivityEvent(event, purchase.retailerName)),
         };
       }),
-      opportunities: opportunities.map(serializeOpportunity),
+      opportunities: [],
     };
   });
 
@@ -426,216 +306,13 @@ export async function createTracerServer(
 
   app.get("/api/extension/sync", async (request) => {
     const user = requireAuthenticatedUser(request, config);
-    const view = repository instanceof PostgresTracerRepository ? await repository.snapshot(user.id, "sync") : repository;
-    const purchases = await view.listPurchasesForUser(user.id);
-    const opportunities = await view.listOpportunitiesForUser(user.id);
-    const actionableOpportunities = opportunities.filter((opportunity) =>
-      isActionableOpportunityStatus(opportunity.status),
-    );
-    const activity = await view.listActivityEventsForPurchases(
-      purchases.map((purchase) => purchase.id),
-      100,
-    );
-    const purchaseById = new Map(purchases.map((purchase) => [purchase.id, purchase]));
-    const priceDrops = activity.flatMap((event) => {
-      if (event.type !== "price_dropped") {
-        return [];
-      }
-      const purchase = purchaseById.get(event.purchaseId);
-      const currentPrice = readMoney(event.metadata.currentPrice);
-      const saving = readMoney(event.metadata.savingAgainstPaid);
-      if (!purchase || !currentPrice || !saving || saving.amountMinor <= 0) {
-        return [];
-      }
-      return [{
-        eventId: event.id,
-        purchaseId: purchase.id,
-        productName: purchase.productName,
-        currentPriceDisplay: formatMoney(currentPrice),
-        savingDisplay: formatMoney(saving),
-        detectedAt: event.occurredAt,
-      }];
-    });
-
+    // Older builds poll here even when no purchases exist. Stop stale alerts
+    // without waking the database or altering saved-watch sync.
     return {
-      userId: user.id,
-      generatedAt: new Date().toISOString(),
-      protectedPurchaseCount: purchases.length,
-      openOpportunityCount: actionableOpportunities.length,
-      opportunities: actionableOpportunities.map(serializeOpportunity),
-      priceDrops,
+      userId: user.id, generatedAt: new Date().toISOString(),
+      protectedPurchaseCount: 0, openOpportunityCount: 0, opportunities: [], priceDrops: [],
     };
-  });
-
-  app.post<{ Params: { opportunityId: string } }>(
-    "/api/opportunities/:opportunityId/viewed",
-    async (request, reply) => {
-      return updateOpportunityFromRoute(request, reply, "viewed");
-    },
-  );
-
-  app.post<{ Params: { opportunityId: string } }>(
-    "/api/opportunities/:opportunityId/claim-clicked",
-    async (request, reply) => {
-      return updateOpportunityFromRoute(request, reply, "claim_clicked");
-    },
-  );
-
-  app.post<{ Params: { opportunityId: string } }>(
-    "/api/opportunities/:opportunityId/dismiss",
-    async (request, reply) => {
-      return updateOpportunityFromRoute(request, reply, "dismissed");
-    },
-  );
-
-  const activePriceChecks = new Map<string, ReturnType<typeof runPriceMonitoringCycle>>();
-  app.post<{ Params: { purchaseId: string } }>("/api/purchases/:purchaseId/check-price", async (request, reply) => {
-    const user = requireAuthenticatedUser(request, config);
-    const { purchaseId } = purchaseParamsSchema.parse(request.params);
-    const purchase = (await repository.listPurchasesForUser(user.id)).find((item) => item.id === purchaseId);
-    if (!purchase) return reply.code(404).send({ error: "Protected purchase not found" });
-    const preference = await repository.getMonitoringPreference(user.id);
-    if (!preference.enabled) return reply.code(409).send({ error: "monitoring_paused" });
-    let check = activePriceChecks.get(purchase.productId);
-    if (!check) {
-      check = runPriceMonitoringCycle({ repository, priceFetcher: livePriceFetcher, productIds: [purchase.productId] })
-        .finally(() => activePriceChecks.delete(purchase.productId));
-      activePriceChecks.set(purchase.productId, check);
-    }
-    const summary = await check;
-    if (!summary.checkedProducts || summary.failures.length) {
-      return reply.code(502).send({ error: "price_check_unavailable" });
-    }
-    return { ok: true };
-  });
-
-  app.post("/api/monitoring/run", async (request, reply) => {
-    if (!config.enableDevEndpoints) {
-      return reply.code(404).send({ error: "not_found" });
-    }
-    const user = requireAuthenticatedUser(request, config);
-    const summary = await runPriceMonitoringCycle({
-      repository,
-      priceFetcher: livePriceFetcher,
-    });
-
-    return {
-      userId: user.id,
-      summary,
-    };
-  });
-
-  app.post("/api/dev/run-monitoring", async (request, reply) => {
-    if (!config.enableDevEndpoints) {
-      return reply.code(404).send({ error: "not_found" });
-    }
-
-    const parsed = devMonitoringQuerySchema.safeParse(request.query);
-    if (!parsed.success) {
-      return reply.code(400).send({
-        error: "invalid_request",
-        details: parsed.error.flatten(),
-      });
-    }
-
-    const fixture = parsed.data.fixture ?? "dropped";
-    const fixtureWasRequested = parsed.data.fixture !== undefined;
-    const now =
-      fixture === "paid"
-        ? "2026-09-01T08:00:00.000Z"
-        : "2026-09-02T08:00:00.000Z";
-    const summary = await runPriceMonitoringCycle({
-      repository,
-      priceFetcher: fixtureWasRequested
-        ? createDevFixturePriceFetcher(now, fixture)
-        : configuredPriceFetcher ?? createDevFixturePriceFetcher(now, fixture),
-      now,
-    });
-
-    return { summary };
   });
 
   return app;
-
-  async function updateOpportunityFromRoute(
-    request: OpportunityRouteRequest,
-    reply: FastifyReply,
-    status: "viewed" | "claim_clicked" | "dismissed",
-  ) {
-    const user = requireAuthenticatedUser(request, config);
-    const parsed = opportunityParamsSchema.safeParse(request.params);
-
-    if (!parsed.success) {
-      return reply.code(400).send({
-        error: "invalid_request",
-        details: parsed.error.flatten(),
-      });
-    }
-
-    const result = await updateOpportunityStatus({
-      repository,
-      userId: user.id,
-      opportunityId: parsed.data.opportunityId,
-      status,
-    });
-
-    if (!result.opportunity) {
-      return reply.code(404).send({ error: "opportunity_not_found" });
-    }
-
-    return {
-      opportunity: serializeOpportunity(result.opportunity),
-      changed: result.changed,
-    };
-  }
-}
-
-function toPurchaseDraft(input: z.infer<typeof purchaseDraftSchema>): PurchaseDraft {
-  const draft: PurchaseDraft = {
-    retailerId: input.retailerId,
-    retailerName: input.retailerName,
-    storeHost: input.storeHost,
-    sourceUrl: input.sourceUrl,
-    purchasedAt: input.purchasedAt,
-    lineItems: input.lineItems.map(toPurchaseLineItemDraft),
-    captureMethod: input.captureMethod,
-    captureConfidence: input.captureConfidence,
-  };
-
-  if (input.orderReference) {
-    draft.orderReference = input.orderReference;
-  }
-  if (input.orderTotalPaid) {
-    draft.orderTotalPaid = input.orderTotalPaid;
-  }
-
-  return draft;
-}
-
-function toPurchaseLineItemDraft(
-  input: z.infer<typeof lineItemSchema>,
-): PurchaseLineItemDraft {
-  const item: PurchaseLineItemDraft = {
-    productName: input.productName,
-    quantity: input.quantity,
-    pricePaid: input.pricePaid,
-  };
-
-  if (input.productUrl) {
-    item.productUrl = input.productUrl;
-  }
-  if (input.productUrlConfidence) {
-    item.productUrlConfidence = input.productUrlConfidence;
-  }
-  if (input.externalProductId) {
-    item.externalProductId = input.externalProductId;
-  }
-  if (input.sku) {
-    item.sku = input.sku;
-  }
-  if (input.imageUrl) {
-    item.imageUrl = input.imageUrl;
-  }
-
-  return item;
 }

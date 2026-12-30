@@ -52,13 +52,13 @@ it('starts without a DB query, keeps authentication and throttles the exhausted 
   expect(health.json()).toEqual({ error: 'database_quota_exhausted' });
   expect(query).toHaveBeenCalledTimes(1);
   clock.mockReturnValue(now + 61_000);
-  for (const url of ['/api/extension/sync', '/api/dashboard', '/api/settings', '/api/saved-watchlist']) {
+  for (const url of ['/api/dashboard', '/api/settings', '/api/saved-watchlist']) {
     expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
     const r = await app.inject({ method: 'GET', url, headers });
     expect(r.statusCode).toBe(503);
     expect(r.headers['retry-after']).toBe('239');
   }
-  for (const [url, token] of [['/api/cron/saved', cronKey], ['/api/cron/monitor', cronKey], ['/api/ops/growth', key]] as const) {
+  for (const [url, token] of [['/api/cron/saved', cronKey], ['/api/ops/growth', key]] as const) {
     expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
     expect((await app.inject({ method: 'GET', url, headers: { authorization: 'Bearer ' + token } })).statusCode).toBe(503);
   }
@@ -82,7 +82,7 @@ it('starts without a DB query, keeps authentication and throttles the exhausted 
 it('surfaces quota failures on initial read and avoids a second initialization', async () => {
   const app = await start();
   query.mockRejectedValueOnce(quota);
-  const sync = await app.inject({ method: 'GET', url: '/api/extension/sync', headers });
+  const sync = await app.inject({ method: 'GET', url: '/api/dashboard', headers });
   expect(sync.statusCode).toBe(503);
   expect(sync.headers['retry-after']).toBe('300');
   expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(503);
@@ -100,12 +100,11 @@ it('does not hide malformed state or treat unrelated failures as quota exhaustio
   expect(query).toHaveBeenCalledTimes(2);
 });
 
-it('uses one independent data snapshot per authorised dashboard or sync request', async () => {
+it('uses one independent data snapshot per authorised dashboard or history request', async () => {
   const app = await start();
   query.mockResolvedValue([{ state: emptyStore }]);
   for (const [url, scope, target] of [
     ['/api/dashboard','dashboard',null],
-    ['/api/extension/sync','sync',null],
     ['/api/purchases/pur_test/price-history','history','pur_test'],
     ['/api/dashboard','dashboard',null],
   ] as const) {

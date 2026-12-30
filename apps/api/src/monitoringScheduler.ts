@@ -1,8 +1,10 @@
-import { runPriceMonitoringCycle, type TracerRepository, type PriceFetcher } from "@tracer/core";
+import type { PriceFetcher } from "@tracer/core";
+import type { FileTracerRepository } from "./repositories/fileTracerRepository";
+import { runSavedWatchCycle } from "./savedWatchMonitor";
 import { maintenanceEnabled } from "./config";
 
 export interface MonitoringSchedulerOptions {
-  repository: TracerRepository;
+  repository: FileTracerRepository;
   priceFetcher: PriceFetcher;
   intervalHours?: number;
   runImmediately?: boolean;
@@ -27,12 +29,8 @@ export function startMonitoringScheduler(options: MonitoringSchedulerOptions): (
     const startedAt = new Date().toISOString();
     log({ event: "monitoring_started", startedAt });
     try {
-      const { failures, ...counts } = await runPriceMonitoringCycle({
-        repository: options.repository,
-        priceFetcher: options.priceFetcher,
-        now: startedAt,
-      });
-      log({ event: "monitoring_finished", startedAt, ...counts, failedProducts: failures.length });
+      const counts = await runSavedWatchCycle(options.repository, options.priceFetcher, startedAt);
+      log({ event: "monitoring_finished", startedAt, ...counts });
     } catch {
       log({ event: "monitoring_failed", startedAt });
     } finally {

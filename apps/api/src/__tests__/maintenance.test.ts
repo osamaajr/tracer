@@ -1,6 +1,7 @@
 import { InMemoryTracerRepository } from "@tracer/core";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadConfig } from "../config";
+import { FileTracerRepository } from "../repositories/fileTracerRepository";
 import { startMonitoringScheduler } from "../monitoringScheduler";
 import { createTracerServer } from "../tracerServer";
 
@@ -102,7 +103,7 @@ it("keeps the standalone worker idle and prevents new scheduler cycles", async (
   for (const [key, value] of Object.entries(frozen)) vi.stubEnv(key, value);
   const log = vi.fn();
   const options = {
-    repository: new InMemoryTracerRepository(),
+    repository: new FileTracerRepository(":memory:"),
     priceFetcher: { fetchCurrentPrice: vi.fn() }, log, intervalHours: 1,
   };
   const timers = vi.getTimerCount();
@@ -121,10 +122,10 @@ it("keeps the standalone worker idle and prevents new scheduler cycles", async (
 });
 
 it("omits database exception messages from API error and scheduler logs after resuming", async () => {
-  const repository = new InMemoryTracerRepository();
+  const repository = new FileTracerRepository(":memory:");
   const failure = new Error("sensitive test row");
   vi.spyOn(repository, "listPurchasesForUser").mockRejectedValue(failure);
-  vi.spyOn(repository, "listProductsForMonitoring").mockRejectedValue(failure);
+  vi.spyOn(repository, "claimSavedWatches").mockRejectedValue(failure);
   const app = await createTracerServer({ repository, config: loadConfig({}) });
   const error = vi.spyOn(app.log, "error");
   const log = vi.fn();

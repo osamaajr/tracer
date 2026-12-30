@@ -1,13 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm install --include=dev",
-  "regions": ["lhr1"],
+  "regions": [
+    "lhr1"
+  ],
   "schedules": {
-    "monitor-purchases": {
-      "path": "/api/cron/monitor",
-      "schedule": "0 6 * * *",
-      "requestMethod": "GET"
-    },
     "monitor-saved": {
       "path": "/api/cron/saved",
       "schedule": "*/15 * * * *",

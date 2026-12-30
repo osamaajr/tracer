@@ -24,13 +24,6 @@ export function registerApiRateLimit(app: FastifyInstance): void {
     if (request.method === "POST" && path === "/api/growth") {
       limits.push([`growth:${request.ip}`, 30, 600_000]);
     }
-    if (request.method === "POST" && path.endsWith("/check-price")) {
-      limits.push([`price:${request.ip}`, 8, 600_000]);
-    }
-    if (request.method === "POST" && path === "/api/purchases/protect") {
-      limits.push([`protect:${request.ip}`, 30, 3_600_000]);
-    }
-
     for (const [key, max, windowMs] of limits) {
       const bucket = buckets.get(key);
       const next = !bucket || bucket.resetAt <= now

@@ -1,64 +1,4 @@
-import {
-  formatMoney,
-  isLessThan,
-  subtractMoney,
-  type ActivityEventRecord,
-  type Money,
-  type OpportunityRecord,
-  type PriceObservationRecord,
-  type PurchaseRecord,
-} from "@tracer/core";
-
-export function serializeOpportunity(opportunity: OpportunityRecord) {
-  return {
-    ...opportunity,
-    potentialSavingDisplay: formatMoney(opportunity.potentialSaving),
-    originalPriceDisplay: formatMoney(opportunity.originalPrice),
-    currentPriceDisplay: formatMoney(opportunity.currentPrice),
-  };
-}
-
-export function derivePurchaseMonitoringState(input: {
-  purchase: PurchaseRecord;
-  latest: PriceObservationRecord | undefined;
-  activity: ActivityEventRecord[];
-  monitoringEnabled: boolean;
-}): {
-  status: "watching" | "price_dropped" | "monitoring_paused" | "unable_to_check" | "unavailable";
-  saving: Money | null;
-  savingPercentageBps: number | null;
-  priceDropDetectedAt: string | null;
-} {
-  if (!input.monitoringEnabled) {
-    return { status: "monitoring_paused", saving: null, savingPercentageBps: null, priceDropDetectedAt: null };
-  }
-
-  const latestError = input.activity
-    .filter((event) => event.type === "monitoring_error")
-    .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt))[0];
-  if (latestError && (!input.latest || latestError.occurredAt >= input.latest.observedAt)) {
-    return { status: "unable_to_check", saving: null, savingPercentageBps: null, priceDropDetectedAt: null };
-  }
-
-  if (input.latest?.availability === "out_of_stock") {
-    return { status: "unavailable", saving: null, savingPercentageBps: null, priceDropDetectedAt: null };
-  }
-
-  if (input.latest && isLessThan(input.latest.price, input.purchase.pricePaid)) {
-    const saving = subtractMoney(input.purchase.pricePaid, input.latest.price);
-    const priceDropEvent = input.activity
-      .filter((event) => event.type === "price_dropped" && Boolean(readMoney(event.metadata.savingAgainstPaid)))
-      .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt))[0];
-    return {
-      status: "price_dropped",
-      saving,
-      savingPercentageBps: Math.round((saving.amountMinor * 10_000) / input.purchase.pricePaid.amountMinor),
-      priceDropDetectedAt: priceDropEvent?.occurredAt ?? input.latest.observedAt,
-    };
-  }
-
-  return { status: "watching", saving: null, savingPercentageBps: null, priceDropDetectedAt: null };
-}
+import { formatMoney, type ActivityEventRecord, type Money } from "@tracer/core";
 
 export function serializeActivityEvent(event: ActivityEventRecord, retailerName: string) {
   const currentPrice = readMoney(event.metadata.currentPrice);
@@ -111,9 +51,9 @@ function activityDescription(input: {
   reason: string | undefined;
 }): string {
   switch (input.type) {
-    case "purchase_protected": return "We're now monitoring this item.";
+    case "purchase_protected": return "This item was added to monitoring.";
     case "monitoring_paused": return "Automatic price checks are paused.";
-    case "monitoring_resumed": return "Automatic price checks have resumed.";
+    case "monitoring_resumed": return "Automatic price checks resumed at this point.";
     case "price_observed": return input.formattedPrice ? `Still ${input.formattedPrice} at ${input.retailerName}.` : `Checked at ${input.retailerName}.`;
     case "price_dropped": return input.formattedPrice ? `Now ${input.formattedPrice} at ${input.retailerName}.` : "The price moved lower.";
     case "price_increased": return input.formattedPrice ? `Now ${input.formattedPrice} at ${input.retailerName}.` : "The price moved higher.";
@@ -132,8 +72,4 @@ export function readMoney(value: unknown): Money | null {
   if (typeof value !== "object" || value === null || !("amountMinor" in value) || !("currency" in value)) return null;
   if (typeof value.amountMinor !== "number" || typeof value.currency !== "string") return null;
   return { amountMinor: value.amountMinor, currency: value.currency };
-}
-
-export function isActionableOpportunityStatus(status: OpportunityRecord["status"]): boolean {
-  return status === "open" || status === "viewed";
 }
