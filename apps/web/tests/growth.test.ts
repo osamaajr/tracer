@@ -150,17 +150,21 @@ it("sends old calculator links to English without shipping another locale", () =
   expect(load("vite.config.ts")).not.toContain('"ar/index.html"');
 });
 
-it.each([true, false])("keeps retired sections off the homepage (monitoring paused %s)", async paused => {
+it.each(["paused", "checking", "verified"])("keeps retired sections off the homepage (monitoring %s)", async status => {
   const location = new URL("/?campaign=qa-home", host);
   vi.stubGlobal("location", location);
   vi.stubGlobal("window", { location });
-  vi.doMock("../src/availability", () => ({ monitoringOutage: paused }));
+  vi.doMock("../src/availability", () => ({ monitoringStatus: status }));
   const { App } = await import("../src/App");
   const html = renderToStaticMarkup(createElement(App));
   expect(html).not.toMatch(/service-note|landing-after|already bought|purchase protection|after checkout|dashboard|\/ar\/|\p{Script=Arabic}/iu);
   expect(html).toContain("/compare/?campaign=qa-home");
   expect(html).toContain("utm_campaign=qa-home");
-  expect(html.includes("Price checks paused")).toBe(paused);
+  expect(html.includes("Price checks paused")).toBe(status === "paused");
+  expect(html.includes("Saved items sync again")).toBe(status === "checking");
+  expect(html.includes("Price drop detected")).toBe(status === "verified");
+  expect(html.includes("Price alerts on")).toBe(status === "verified");
+  expect(html.includes("Alerts paused")).toBe(status === "paused");
   vi.doUnmock("../src/availability");
 });
 
@@ -172,4 +176,15 @@ it("drops a legacy dashboard query before running analytics", async () => {
   expect(replace).toHaveBeenCalledWith("/");
   expect(inject).not.toHaveBeenCalled();
   expect(pageview).not.toHaveBeenCalled();
+});
+
+it("explains the live database and recovery copies on the privacy page", async () => {
+  const location = new URL("/privacy", host);
+  vi.stubGlobal("location", location);
+  vi.stubGlobal("window", { location });
+  const { App } = await import("../src/App");
+  const html = renderToStaticMarkup(createElement(App));
+  expect(html).toContain("Supabase in London");
+  expect(html).toContain("encrypted recovery backups");
+  expect(html).not.toContain("for a planned move");
 });

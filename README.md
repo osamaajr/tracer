@@ -17,9 +17,9 @@ Saved items belong to one Chrome profile. The API receives watch details for opt
 
 ## Availability and database transition
 
-**30 December 2026.** Local saving, collections and the calculator work independently of the database. Background sync, checks and alerts are interrupted. Neon remains the source of customer data. Email activation is complete, with the free quota reset expected at 00:00 UTC on 1 January 2027. Recheck actual database access before transferring any records.
+**1 January 2027.** Tracer now uses Supabase Free in London. The previous Neon database remains separate while recovery checks continue. Local saving, collections and the calculator work independently of the API.
 
-Supabase Free in London is provisioned as the destination. Keep the existing source configuration until the [migration checks](docs/production-deployment.md#database-migration) pass. The target uses `TRACER_DATABASE_PROVIDER=supabase` and the prefixed integration variable `TRACER_DB_POSTGRES_URL` only in the API project's Production environment. Keep database credentials out of Git, the website, the extension and previews.
+Production uses `TRACER_DATABASE_PROVIDER=supabase` and `TRACER_DB_POSTGRES_URL` in the API project. Do not switch back to an older deployment or overwrite newer data. See the [recovery guide](docs/production-deployment.md#rollback-and-retirement). Keep database credentials out of Git, the website, the extension and previews.
 
 ## Run locally
 

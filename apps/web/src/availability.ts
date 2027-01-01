@@ -1,3 +1,3 @@
-// Switch to false and rebuild after verifying production sync and price checks.
+// Keep pricing claims off the page until the retailer and browser checks pass.
 // Never turn visits to the website into probes of the monitoring backend.
-export const monitoringOutage = true;
+export const monitoringStatus: "paused" | "checking" | "verified" = "checking";

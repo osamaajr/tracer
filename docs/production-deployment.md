@@ -1,6 +1,6 @@
 # Production deployment and recovery
 
-**Database status on 30 December 2026.** Neon Postgres holds customer data. Email activation is complete, but the source quota remains exhausted. Its reset is expected at 00:00 UTC on 1 January 2027. Confirm read access and available capacity at that point. Supabase Free in London is provisioned for the migration. Neon remains the configured source. The transfer, traffic switch and retirement of Neon each require separate verification.
+**Database status on 1 January 2027.** The production API switched to Supabase in London at 00:25 UTC after an encrypted backup, isolated restore and full comparison with the frozen Neon source. Supabase now receives writes. Keep the provider explicitly set to `supabase`. The previous Neon copy is retained for recovery checks. Never promote a deployment with the previous provider settings or replay the migration over the live database.
 
 ## Architecture
 
@@ -23,7 +23,7 @@ Set these only in the **API project's Production environment**. Keep credentials
 
 | Setting | Purpose |
 | --- | --- |
-| `TRACER_DATABASE_PROVIDER` unset or `neon` | Use the existing `DATABASE_URL` for Neon. Keep it available for recovery during the transition. |
+| `TRACER_DATABASE_PROVIDER` unset or `neon` | Historical pre-migration setting only. Do not use on production after the switch. |
 | `TRACER_DATABASE_PROVIDER=supabase` | Select the private `tracer` schema through `TRACER_DB_POSTGRES_URL`, the PostgreSQL connection URI supplied by the prefixed Vercel integration. Verify the London project identity and TLS configuration. An absent or invalid target URI or unknown provider must stop startup. |
 | `TRACER_MAINTENANCE=1` | Deploy a frozen API. It returns HTTP 503 with `{"error":"maintenance"}`, `Retry-After: 300` and `Cache-Control: private, no-store` on every route, including health and reports. The worker and scheduler stop starting new cycles. Unset or set to `0` and redeploy to resume. |
 | `CRON_SECRET` | Keep the existing random secret for the saved-watch schedule. Verify authenticated runs without printing the header. |
@@ -32,6 +32,8 @@ Set these only in the **API project's Production environment**. Keep credentials
 Environment changes take effect in a new deployment. Existing deployments retain their earlier settings. Confirm the active deployment and restart any separate workers after each change. The database provider setting selects one writer. It never copies records or reconciles two databases.
 
 ## Database migration
+
+These steps document the original migration. For recovery after cutover, start with the latest Supabase backup and reconcile newer writes. Never repeat the original transfer on the live destination.
 
 Use the [staged transfer guide](../scripts/db-transfer/README.md) for the operator-only variables, archive format, commands and stop conditions. The transfer tool uses separate source and target connections. Keep the backup and recovery key in separate protected locations outside the checkout.
 

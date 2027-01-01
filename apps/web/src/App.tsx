@@ -1,5 +1,5 @@
 import "./landing-b.css";
-import { monitoringOutage } from "./availability";
+import { monitoringStatus } from "./availability";
 import tracerDemoVideo from "./assets/demo/tracer-demo.mp4";
 import tracerDemoPoster from "./assets/demo/tracer-demo-poster.webp";
 import landingWordmark from "./assets/landing-b/tracer-wordmark-outline-transparent.webp";
@@ -112,13 +112,16 @@ function LandingPageB() {
   );
 }
 
+const showAlerts = monitoringStatus === "verified";
+const checksPaused = monitoringStatus === "paused";
+
 function HeroSectionB() {
   return (
     <section className="hero landing-b-hero" id="install">
       <div className="hero-copy">
-        <h1>{monitoringOutage ? "One list for everything you might buy." : "Stop checking if it’s on sale."}</h1>
+        <h1>{!showAlerts ? "One list for everything you might buy." : "Stop checking if it’s on sale."}</h1>
         <p className="hero-text">
-          Keep products from different shops in one wishlist. {monitoringOutage
+          Keep products from different shops in one wishlist. {!showAlerts
             ? "Save the exact listings on your device and reopen them to check today’s prices."
             : "Turn on price alerts and Tracer can tell you when a saved item costs less."}
         </p>
@@ -134,7 +137,7 @@ function HeroSectionB() {
           <a href={withCampaign("/compare/")}>Compare prices with delivery</a>
         </div>
       </div>
-      <div className="hero-stage landing-b-hero-stage" aria-label="Example watchlist and price alert">
+      <div className="hero-stage landing-b-hero-stage" aria-label={showAlerts ? "Example watchlist and price alert" : "Example saved items"}>
         <HeroMonitoringVisual />
       </div>
     </section>
@@ -205,22 +208,22 @@ function HeroMonitoringVisual() {
         <div className="landing-b-watch-body">
           <span className="landing-b-watch-icon"><Bookmark aria-hidden="true" size={25} /></span>
           <div>
-            <h2>{monitoringOutage ? "Saved on this device" : "Watching your item"}</h2>
-            <p>{monitoringOutage ? "Reopen the listing to check the latest price." : "Tracer keeps checking the price of your saved item."}</p>
+            <h2>{!showAlerts ? "Saved on this device" : "Watching your item"}</h2>
+            <p>{!showAlerts ? "Find this item again in Saved." : "Tracer keeps checking the price of your saved item."}</p>
           </div>
         </div>
         <footer>
           <span><CheckCircle2 aria-hidden="true" size={14} />Saved</span>
-          <span>{monitoringOutage ? "Alerts paused" : "Price alerts on"}</span>
+          <span>{showAlerts ? "Price alerts on" : checksPaused ? "Alerts paused" : "On this device"}</span>
         </footer>
       </article>
 
       <FloatingAlertCard
         className="landing-b-alert-price"
-        copy={monitoringOutage ? "Return to the shop to check." : "This item is now £28 less."}
+        copy={showAlerts ? "This item is now £28 less." : "Open the original listing."}
         icon={<ArrowDown aria-hidden="true" size={24} />}
-        time={monitoringOutage ? "" : "2h ago"}
-        title={monitoringOutage ? "Price checks paused" : "Price drop detected"}
+        time={!showAlerts ? "" : "2h ago"}
+        title={showAlerts ? "Price drop detected" : checksPaused ? "Price checks paused" : "Check the latest price"}
         tone="red"
       />
       <FloatingAlertCard
@@ -301,8 +304,10 @@ function LandingBValueStatement() {
   return (
     <section className="landing-b-value">
       <h2>No more scattered wishlists, bookmarks, or tabs.</h2>
-      <p className="landing-b-watchlist-note">{monitoringOutage
+      <p className="landing-b-watchlist-note">{checksPaused
         ? "Save the listings you’re comparing and group them into collections. Background sync, price checks and alerts are currently paused."
+        : !showAlerts
+        ? "Saved items sync again when you enable background checks. We’re still verifying price updates and alerts, so confirm prices at the shop."
         : "Save the exact listings you’re comparing. Turn on background checks for supported products and get price alerts when Chrome syncs. Some shops block checks."}</p>
       <div className="landing-b-video" role="region" aria-label="Tracer product demo">
         <video
@@ -358,12 +363,12 @@ function LandingBFeatures() {
                   <strong>Daypack</strong><span>£84.50</span>
                 </div>
               </div>
-              <footer><span className="landing-b-save-watching"><i aria-hidden="true" />{monitoringOutage ? "Saved locally" : "Watching for price drops"}</span><span>Across shops <Globe2 aria-hidden="true" size={13} /></span></footer>
+              <footer><span className="landing-b-save-watching"><i aria-hidden="true" />{!showAlerts ? "Saved locally" : "Watching for price drops"}</span><span>Across shops <Globe2 aria-hidden="true" size={13} /></span></footer>
             </div>
           </div>
         </article>
 
-        {!monitoringOutage && (
+        {showAlerts && (
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
             <h3 style={{ whiteSpace: "normal", textWrap: "balance" }}>Let Tracer check for price drops.</h3>
@@ -572,7 +577,7 @@ function PrivacyPage() {
     <SitePage title="Privacy Policy" description="How Tracer handles saved items, settings and data from earlier versions." background="plain">
       <article className="policy-document">
         <PolicySection title="About this policy">
-          <p>Last updated 30 December 2026. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
+          <p>Last updated 1 January 2027. This policy explains how Tracer handles information when you visit this website or use the Tracer Chrome extension. Tracer is operated by the person or business identified on our <a href="/contact">Contact page</a> (“Tracer”, “we”, “us”).</p>
           <p>Where data-protection law applies, we act as the controller for the personal data described here. This policy reflects the current product and will be updated if that changes.</p>
         </PolicySection>
 
@@ -627,7 +632,7 @@ function PrivacyPage() {
 
         <PolicySection title="Retailers and service providers">
           <p>Tracer checks public product pages for saved items when you enable monitoring. Retailers remain responsible for their own sites and privacy practices. Vercel hosts the website and API, including scheduled monitoring. Chrome provides local extension storage and browser notifications.</p>
-          <p>As of 29 December 2026, Neon Postgres stores the saved watchlists you sync, legacy purchase records, price history and related monitoring records. We have set up a Supabase Free database in London for a planned move. During the move, both providers may temporarily hold copies of these records and any aggregate usage counts while we verify the transfer and test recovery. The move does not change what the extension collects or how we use it.</p>
+          <p>Since 1 January 2027, Tracer has used Supabase in London for synced watchlists, monitoring preferences, price checks, records from earlier versions and any aggregate usage counts. We temporarily retain the previous database on Neon while we check the migration. We also keep encrypted recovery backups. The move does not change what the extension collects or how we use it.</p>
           <p>These providers may process information needed to operate their services. We do not sell personal information or share it for advertising. We may disclose information when required by law or for security. Any business transfer of extension user data requires your explicit prior consent.</p>
         </PolicySection>
 
