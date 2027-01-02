@@ -1,4 +1,3 @@
-import { createRecorder } from './growth';
 import { clearSavedWatches, createSyncQueue, syncSavedItems } from './savedSync';
 import { WatchlistRepository } from "./watchlistRepository";
 import type { SavedProduct } from "@tracer/core";
@@ -24,9 +23,7 @@ let userIdPromise: Promise<string> | null = null;
 let priceDropAlertsEnabledPromise: Promise<boolean> | null = null;
 
 // Register listeners synchronously so Chrome can deliver startup events.
-const record = createRecorder(defaultApiBaseUrl);
-chrome.runtime.onInstalled.addListener((details) => {
-  if (details?.reason === 'install') void record('install');
+chrome.runtime.onInstalled.addListener(() => {
   void startSavedMonitoring();
 });
 
@@ -48,7 +45,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 chrome.notifications.onClicked.addListener((notificationId) => {
   if (notificationId.startsWith("tracer-saved-drop:")) {
-    void record('reopen');
     void chrome.action.openPopup();
   }
 });
@@ -85,12 +81,6 @@ const monitoringDependencies = {
   createNotification,
 };
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message?.type === 'TRACER_MILESTONE') {
-    if (sender.tab || sender.url !== chrome.runtime.getURL('popup.html') ||
-        !['reopen','allow','stop','reviewed','dismiss'].includes(message.action)) return false;
-    void record(message.action).then(() => respond({ok:true}), () => respond({ok:false}));
-    return true;
-  }
   if (String(message?.type).startsWith('TRACER_COLLECTIONS_')) {
     if (sender.tab || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
     const task = collectionMessage(watchlist, message);
@@ -104,7 +94,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   let task: Promise<unknown>;
   switch (message.type) {
     case 'TRACER_WATCHLIST_LIST': task = watchlist.list(); break;
-    case 'TRACER_WATCHLIST_SAVE': task = watchlist.save(message.product as SavedProduct).then(result => { if (!result.duplicate) void record('save'); void syncSavedWatchlist().catch(() => undefined); return result; }); break;
+    case 'TRACER_WATCHLIST_SAVE': task = watchlist.save(message.product as SavedProduct).then(result => { void syncSavedWatchlist().catch(() => undefined); return result; }); break;
     case 'TRACER_WATCHLIST_REMOVE': task = watchlist.remove(message.id).then(() => { void syncSavedWatchlist().catch(() => undefined); }); break;
     case 'TRACER_WATCHLIST_CLEAR': task = watchlist.clearSaved().then(() => { void syncSavedWatchlist().catch(() => undefined); }); break;
     case 'TRACER_WATCHLIST_MONITOR': task = syncSavedWatchlist(); break;
@@ -190,7 +180,7 @@ const syncSavedWatchlist = createSyncQueue(async () => {
     await syncSavedItems(watchlist, enabled, async body => {
       if (enabled && !await savedSyncAllowed()) return { items: [] };
       return send(body);
-    }, monitoringDependencies, savedSyncAllowed, () => { void record('check'); });
+    }, monitoringDependencies, savedSyncAllowed);
   }
 });
 

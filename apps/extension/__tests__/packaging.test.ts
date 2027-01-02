@@ -25,7 +25,7 @@ it("requires HTTPS service endpoints and excludes diagnostics and demos from rel
 it("ships one English listing and injects scripts only on demand", () => {
   const root = new URL("../public/", import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL("manifest.json", root), "utf8"));
-  expect(manifest.name).toBe("Tracer — Price Tracker & Price Drop Alerts");
+  expect(manifest.name).toBe("Tracer");
   expect(manifest.description).not.toMatch(/__MSG|purchas|protect/i);
   expect(manifest.default_locale).toBeUndefined();
   expect(manifest.content_scripts).toBeUndefined();

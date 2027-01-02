@@ -549,7 +549,7 @@ function PrivacyPage() {
         </PolicySection>
 
         <PolicySection title="Optional usage reports">
-          <p>You can opt in separately to help us understand how people use Tracer. Each report contains the extension version, installation week (starting Monday in UTC) and one milestone. These milestones are joining the measurement programme, saving a first or second product, getting a verified price check and returning on days two to seven.</p>
+          <p>The public extension does not send usage reports. In test versions that offer optional reporting, you can opt in separately. Each report contains the extension version, installation week (starting Monday in UTC) and one milestone. These milestones are joining the measurement programme, saving a first or second product, getting a verified price check and returning on days two to seven.</p>
           <p>Reports contain no persistent identifier, product details, browsing history or order data. Tracer keeps aggregate counts for 26 installation weeks. Older groups are cleared at the next write. These totals cannot be linked back to an individual for removal. Your IP address may be processed briefly to limit requests, and hosting logs may include connection details as described above. Disabling reports stops future submissions. Local milestone flags and dismissed prompts remain on your device until you uninstall the extension.</p>
         </PolicySection>
 

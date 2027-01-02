@@ -1,4 +1,3 @@
-import {mountGrowth} from './growthPopup';
 import { normalizeSavedUrl, productImageIdentity, type SavedProduct, type SavedItem } from "@tracer/core";
 import { populateSavedConfetti } from "./confetti";
 import { formatMoney, type Money } from "@tracer/core";
@@ -896,5 +895,3 @@ function selectSavedImage(offset: -1 | 1): void {
 function showSavedItems(): Promise<void> {
   return collectionsView.showSaved(true);
 }
-
-if (chrome.runtime.id) void mountGrowth().catch(() => undefined);

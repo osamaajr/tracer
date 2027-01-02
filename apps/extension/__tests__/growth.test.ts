@@ -143,7 +143,7 @@ describe('optional participation', () => {
     for (const [,opts] of request.mock.calls) expect(JSON.parse(opts.body).version).toBe('0.1.17');
   });
   it('closes onboarding immediately and updates the live switch on a rejected enrolment', async () => {
-    const { document } = parseHTML(readFileSync(new URL('../popup.html', import.meta.url), 'utf8'));
+    const { document } = parseHTML(readFileSync(new URL('./growth-fixture.html', import.meta.url), 'utf8'));
     vi.stubGlobal('document', document);
     const guide = document.getElementById('growthGuide')!;
     const close = vi.fn();

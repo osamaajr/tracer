@@ -1,14 +1,4 @@
-#growthGuide { width:320px; max-width:92%; max-height:92vh; overflow:auto; color:#18211c; border:1px solid #d9ded9; background:#fffef9; padding:20px; border-radius:22px; text-align:start; margin:auto; }
-#growthGuide::backdrop {background:#16251d55}
-#growthGuide h2 {font:500 25px/1.2 Georgia,serif; margin:0 0 10px}
-#growthGuide p {font:14px/1.45 Arial,sans-serif;margin:0 0 12px}
-#growthGuide p#growthGuideDetails {font-size:12px;color:#48594d}
-#growthGuide label {display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin:12px 0 5px}
-#growthGuide input {width:16px;height:16px;accent-color:#204435;}
-#growthDone {color:#fff;background:#1d3529;width:100%;border-radius:24px;padding:12px;font-weight:600;}
-#growthOptions[hidden], #growthReview[hidden],.top-actions:has(#growthReview:not([hidden])) .active-pill {display:none!important}
-#growthReview {color:#244832;font-size:12px;text-underline-offset:3px;}
 #syncNotice {color:#805300;background:#fff3d6;border-radius:12px;font-size:11px;font-weight:600;padding:4px 8px;max-width:145px;text-align:center;line-height:1.3}
 #syncExplanation:not([hidden]) {color:#805300;margin-top:5px}
-#syncNotice[hidden], #syncExplanation[hidden], #syncNotice:not([hidden]) ~ #growthReview {display:none!important}
+#syncNotice[hidden], #syncExplanation[hidden] {display:none!important}
 main[data-screen=watchlist] .watchlist-screen .saved-product .saved-price {display:block;font-size:11px;line-height:1.3;margin:3px 0}

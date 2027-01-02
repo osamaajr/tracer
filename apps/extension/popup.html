@@ -1182,7 +1182,6 @@
         </div>
         <div class="top-actions">
           <span id="syncNotice" role="status" translate="no" hidden></span>
-          <a id="growthReview" translate="no" target="_blank" rel="noopener noreferrer" href="https://chromewebstore.google.com/detail/tracer/dhefgfndmihnonnclclmmjmgnhidgokm/reviews" hidden></a>
           <span class="active-pill">Active</span>
           <button class="menu-toggle" id="menuToggle" type="button" aria-label="Menu" aria-expanded="false">⋮</button>
           <button class="settings-toggle" id="settingsToggle" type="button" aria-label="Settings" aria-expanded="false">
@@ -1280,10 +1279,6 @@
             </div>
             <button class="settings-switch" id="savedSyncToggle" type="button" role="switch" aria-checked="false" aria-label="Saved item checks"></button>
           </article>
-          <article class="settings-card" id="growthOptions" translate="no" hidden>
-            <div class="settings-card-copy"><strong id="growthTitle"></strong><p id="growthDetails"></p></div>
-            <button class="settings-switch" type="button" id="growthToggle" aria-describedby="growthDetails" role="switch" aria-checked="false"></button>
-          </article>
           <div class="settings-clear-pill" id="clearSavedPill" data-confirming="false">
             <button class="settings-card settings-clear" id="clearSavedItems" type="button" aria-expanded="false" aria-controls="clearSavedConfirmation">
               <span class="settings-card-copy">
@@ -1307,11 +1302,6 @@
 
       </section>
     </main>
-    <dialog id="growthGuide" translate="no" aria-labelledby="growthHeading" aria-describedby="growthGuideText">
-      <h2 id="growthHeading"></h2><p id="growthGuideText"></p>
-      <label><input type="checkbox" id="growthOptIn" aria-describedby="growthGuideDetails"><span id="growthOptInText"></span></label>
-      <p id="growthGuideDetails"></p><button type="button" id="growthDone" autofocus></button>
-    </dialog>
     <dialog id="syncChoice" aria-labelledby="syncChoiceTitle" aria-describedby="syncChoiceInfo">
       <h2 id="syncChoiceTitle">Watch saved prices?</h2>
       <p id="syncChoiceInfo">To check prices in the background, Tracer sends your current and future saved items’ names, shops, links, prices, identifiers and save times to Tracer’s server using a randomly generated installation ID.</p>

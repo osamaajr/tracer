@@ -16,13 +16,14 @@ const files = await readdir(directory, { recursive: true });
 const manifest = JSON.parse(await read('manifest.json'));
 assert.equal(manifest.content_scripts, undefined, 'No listener should be installed on every page');
 assert.equal(manifest.default_locale, undefined);
+assert.equal(manifest.name, 'Tracer');
 assert.deepEqual(files.filter(file => file.endsWith('.js')).sort(), [
   'background.js', 'popup.js', 'savedMonitoringCapture.js', 'watchlistCapture.js',
 ]);
 for (const file of files) {
   assert.doesNotMatch(file, /_locales|arabic|purchas|genericCapture|contentScript/i);
   if (/\.(?:html|js|css|json)$/.test(file)) {
-    assert.doesNotMatch(await read(file), /[\u0600-\u06ff]|arabic|purchas|protectedTab|already bought|TRACER_SCAN_PAGE|TRACER_SYNC_OPPORTUNITIES|\/api\/(?:opportunities|dashboard)/i, file);
+    assert.doesNotMatch(await read(file), /[\u0600-\u06ff]|arabic|purchas|protectedTab|already bought|growthGuide|growthOptions|growthReview|TRACER_MILESTONE|\/api\/growth|TRACER_SCAN_PAGE|TRACER_SYNC_OPPORTUNITIES|\/api\/(?:opportunities|dashboard)/i, file);
   }
 }
 
