@@ -6,8 +6,10 @@ import vm from 'node:vm';
 import { parseHTML } from 'linkedom/worker';
 
 const { URL, URLSearchParams, setTimeout, clearTimeout, performance, console } = globalThis;
+const output = process.argv[3] ?? 'release';
+assert.match(output, /^(?:release|dist(?:-[a-z0-9_-]+)?)$/);
 const directory = new URL(process.argv[2] === '--staged'
-  ? '../apps/extension/.release-next/'
+  ? `../apps/extension/.${output}-next/`
   : '../apps/extension/release/', import.meta.url);
 const read = file => readFile(new URL(file, directory), 'utf8');
 const files = await readdir(directory, { recursive: true });
@@ -59,7 +61,7 @@ const chrome = {
   },
 };
 const observer = class { observe() {} };
-new vm.Script(await read('popup.js'), {filename:'release/popup.js'}).runInNewContext({
+new vm.Script(await read('popup.js'), {filename:`${output}/popup.js`}).runInNewContext({
   chrome, window, document, fetch:forbid('fetch'), MutationObserver:observer, ResizeObserver:observer,
   URL, URLSearchParams, setTimeout, clearTimeout, performance, console,
 });
@@ -68,19 +70,29 @@ assert.equal(document.documentElement.lang, 'en-GB');
 assert.equal(get('app').dataset.screen, 'empty');
 get('yourItemsMenu').click();
 await settle();
-assert.deepEqual(Array.from(document.querySelectorAll('.items-segments button'), node => node.textContent), ['Saved','Collections']);
-assert.equal(get('savedTab').getAttribute('aria-pressed'), 'true');
+function verifyTabs(active) {
+  const tabs = Array.from(document.querySelectorAll('.items-segments > *'));
+  assert.deepEqual(tabs.map(tab => [tab.id, tab.textContent, tab.getAttribute('aria-pressed')]), [
+    ['savedTab', 'Saved', String(active === 'savedTab')],
+    ['collectionsTab', 'Collections', String(active === 'collectionsTab')],
+  ]);
+}
+verifyTabs('savedTab');
 assert.match(get('itemsList').textContent, /Desk lamp/);
 get('collectionsTab').click();
 await settle();
-assert.equal(get('collectionsTab').getAttribute('aria-pressed'), 'true');
+verifyTabs('collectionsTab');
 assert.match(get('itemsList').textContent, /Start a collection/);
 get('menuSettings').click();
 assert.equal(get('app').dataset.screen, 'settings');
 assert.doesNotMatch(document.body.textContent, /[\u0600-\u06ff]|purchas|protected|already bought/i);
 get('popupBack').click();
 await settle();
-assert.equal(get('collectionsTab').getAttribute('aria-pressed'), 'true');
+verifyTabs('collectionsTab');
+get('savedTab').click();
+await settle();
+verifyTabs('savedTab');
+assert.match(get('itemsList').textContent, /Desk lamp/);
 assert.ok(messages.every(type => /^(?:TRACER_WATCHLIST_(?:LIST|MONITOR)|TRACER_COLLECTIONS_SNAPSHOT)$/.test(type)));
 assert.deepEqual(attempts, []);
 console.log('Verified the packaged English popup, Saved and Collections, with no order scan or legacy writes.');

@@ -1,5 +1,4 @@
 import "./landing-b.css";
-import { monitoringStatus } from "./availability";
 import tracerDemoVideo from "./assets/demo/tracer-demo.mp4";
 import tracerDemoPoster from "./assets/demo/tracer-demo-poster.webp";
 import landingWordmark from "./assets/landing-b/tracer-wordmark-outline-transparent.webp";
@@ -24,14 +23,10 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 
-import { campaign, copyDesktopLink, internalLink, recordInstallClick, storeLink } from "./acquisition";
+import { campaign, recordInstallClick, storeLink } from "./acquisition";
 
 const source = campaign(new URL(location.href));
 const storeUrl = storeLink(source);
-
-function withCampaign(path: string) {
-  return internalLink(path, source);
-}
 
 function trackStoreClick() {
   recordInstallClick(source);
@@ -62,6 +57,8 @@ function LandingPageB() {
 
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedMotion.matches) return;
+
     let frame = 0;
     let previousShift: number | undefined;
     const updateSky = () => {
@@ -76,22 +73,9 @@ function LandingPageB() {
       if (!frame) frame = window.requestAnimationFrame(updateSky);
     };
 
-    const updateMotion = () => {
-      if (reducedMotion.matches) {
-        window.removeEventListener("scroll", onScroll);
-        window.cancelAnimationFrame(frame);
-        frame = 0;
-        previousShift = undefined;
-        skyRef.current?.style.removeProperty("--landing-b-sky-shift");
-      } else {
-        updateSky();
-        window.addEventListener("scroll", onScroll, { passive: true });
-      }
-    };
-    updateMotion();
-    reducedMotion.addEventListener("change", updateMotion);
+    updateSky();
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      reducedMotion.removeEventListener("change", updateMotion);
       window.removeEventListener("scroll", onScroll);
       window.cancelAnimationFrame(frame);
     };
@@ -112,32 +96,20 @@ function LandingPageB() {
   );
 }
 
-const showAlerts = monitoringStatus === "verified";
-const checksPaused = monitoringStatus === "paused";
-
 function HeroSectionB() {
   return (
     <section className="hero landing-b-hero" id="install">
       <div className="hero-copy">
-        <h1>{!showAlerts ? "One list for everything you might buy." : "Stop checking if it’s on sale."}</h1>
+        <h1>One list for everything you might buy.</h1>
         <p className="hero-text">
-          Keep products from different shops in one wishlist. {!showAlerts
-            ? "Save the exact listings on your device and reopen them to check today’s prices."
-            : "Turn on price alerts and Tracer can tell you when a saved item costs less."}
+          Save products from different shops as you browse. Tracer keeps them together and alerts you when a price drops.
         </p>
         <a className="primary-button hero-cta" href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={trackStoreClick}>
           <ChromeMark />
-          Add to Chrome — free
+          Add to Chrome - It's free
         </a>
-        <div className="hero-tools">
-          <span>Desktop Chrome · No Tracer account needed</span>
-          <button className="desktop-link" type="button" aria-live="polite" onClick={event => void copyDesktopLink(event.currentTarget, source)}>
-            Copy link for desktop
-          </button>
-          <a href={withCampaign("/compare/")}>Compare prices with delivery</a>
-        </div>
       </div>
-      <div className="hero-stage landing-b-hero-stage" aria-label={showAlerts ? "Example watchlist and price alert" : "Example saved items"}>
+      <div className="hero-stage landing-b-hero-stage" aria-label="Tracer saved items preview">
         <HeroMonitoringVisual />
       </div>
     </section>
@@ -208,22 +180,22 @@ function HeroMonitoringVisual() {
         <div className="landing-b-watch-body">
           <span className="landing-b-watch-icon"><Bookmark aria-hidden="true" size={25} /></span>
           <div>
-            <h2>{!showAlerts ? "Saved on this device" : "Watching your item"}</h2>
-            <p>{!showAlerts ? "Find this item again in Saved." : "Tracer keeps checking the price of your saved item."}</p>
+            <h2>Watching your item</h2>
+            <p>Tracer keeps checking the price of your saved item.</p>
           </div>
         </div>
         <footer>
           <span><CheckCircle2 aria-hidden="true" size={14} />Saved</span>
-          <span>{showAlerts ? "Price alerts on" : checksPaused ? "Alerts paused" : "On this device"}</span>
+          <span>Price alerts on</span>
         </footer>
       </article>
 
       <FloatingAlertCard
         className="landing-b-alert-price"
-        copy={showAlerts ? "This item is now £28 less." : "Open the original listing."}
+        copy="This item is now £28 less."
         icon={<ArrowDown aria-hidden="true" size={24} />}
-        time={!showAlerts ? "" : "2h ago"}
-        title={showAlerts ? "Price drop detected" : checksPaused ? "Price checks paused" : "Check the latest price"}
+        time="2h ago"
+        title="Price drop detected"
         tone="red"
       />
       <FloatingAlertCard
@@ -251,51 +223,33 @@ function LandingBValueStatement() {
 
   useEffect(() => {
     const video = demoVideoRef.current;
-    if (!video || !("IntersectionObserver" in window)) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let manuallyPaused = false;
+    if (!video) return;
     let inView = false;
-    const onPause = () => {
-      if (inView && !document.hidden && !motion.matches && !video.ended) manuallyPaused = true;
-    };
-    const onPlay = () => { manuallyPaused = false; };
     const updatePlayback = () => {
-      if (inView && !document.hidden) {
-        if (motion.matches || manuallyPaused || video.ended || !video.paused) return;
+      if (inView && !document.hidden && !video.ended) {
         // Keep controls available if the browser declines muted inline autoplay.
         void video.play().catch(() => undefined);
       } else {
         video.pause();
       }
     };
-    const onMotionChange = () => {
-      if (motion.matches) video.pause();
-      else updatePlayback();
-    };
     // Buffer before the player arrives, without downloading it at startup.
     const preloadObserver = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
-      if (!motion.matches && video.paused && video.readyState === 0) {
-        video.preload = "auto";
-      }
+      video.preload = "auto";
+      video.load();
       preloadObserver.disconnect();
     }, { rootMargin: "450px 0px" });
     const playbackObserver = new IntersectionObserver(([entry]) => {
       inView = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.25);
       updatePlayback();
     }, { rootMargin: "-100px 0px 0px", threshold: [0, 0.25] });
-    motion.addEventListener("change", onMotionChange);
-    video.addEventListener("pause", onPause);
-    video.addEventListener("play", onPlay);
     preloadObserver.observe(video);
     playbackObserver.observe(video);
     document.addEventListener("visibilitychange", updatePlayback);
     return () => {
       preloadObserver.disconnect();
       playbackObserver.disconnect();
-      motion.removeEventListener("change", onMotionChange);
-      video.removeEventListener("pause", onPause);
-      video.removeEventListener("play", onPlay);
       document.removeEventListener("visibilitychange", updatePlayback);
       video.pause();
     };
@@ -304,11 +258,7 @@ function LandingBValueStatement() {
   return (
     <section className="landing-b-value">
       <h2>No more scattered wishlists, bookmarks, or tabs.</h2>
-      <p className="landing-b-watchlist-note">{checksPaused
-        ? "Save the listings you’re comparing and group them into collections. Background sync, price checks and alerts are currently paused."
-        : !showAlerts
-        ? "Saved items sync again when you enable background checks. We’re still verifying price updates and alerts, so confirm prices at the shop."
-        : "Save the exact listings you’re comparing. Turn on background checks for supported products and get price alerts when Chrome syncs. Some shops block checks."}</p>
+      <p className="landing-b-watchlist-note">Save products from shopping pages into one list. Come back when you’re ready, or let Tracer check for price drops.</p>
       <div className="landing-b-video" role="region" aria-label="Tracer product demo">
         <video
           ref={demoVideoRef}
@@ -363,16 +313,15 @@ function LandingBFeatures() {
                   <strong>Daypack</strong><span>£84.50</span>
                 </div>
               </div>
-              <footer><span className="landing-b-save-watching"><i aria-hidden="true" />{!showAlerts ? "Saved locally" : "Watching for price drops"}</span><span>Across shops <Globe2 aria-hidden="true" size={13} /></span></footer>
+              <footer><span className="landing-b-save-watching"><i aria-hidden="true" />Watching for price drops</span><span>Across shops <Globe2 aria-hidden="true" size={13} /></span></footer>
             </div>
           </div>
         </article>
 
-        {showAlerts && (
         <article className="landing-b-editorial-feature landing-b-editorial-feature-reversed">
           <div className="landing-b-editorial-copy">
             <h3 style={{ whiteSpace: "normal", textWrap: "balance" }}>Let Tracer check for price drops.</h3>
-            <p>See what changed from the last verified price. Open the shop to check the current price and delivery cost.</p>
+            <p>Get an alert showing the old price, the new price and how much you’d save.</p>
           </div>
           <div className="landing-b-feature-visual landing-b-drop-visual" aria-label="Tracer price-drop notification example">
             <div className="landing-b-feature-alert">
@@ -394,7 +343,6 @@ function LandingBFeatures() {
             </div>
           </div>
         </article>
-        )}
 
         <article className="landing-b-editorial-feature">
           <div className="landing-b-editorial-copy">
@@ -465,7 +413,7 @@ function LandingHeader({ homeHref = "/" }: { homeHref?: string }) {
   return (
     <div className="landing-header-space">
       <header className="site-header landing-header" data-floating={floating}>
-        <a className="brand" href={withCampaign(homeHref)} aria-label="Tracer home">
+        <a className="brand" href={homeHref} aria-label="Tracer home">
         </a>
         <a className="header-cta" href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={trackStoreClick}>
           <ChromeMark />
@@ -490,7 +438,7 @@ function Footer({ landingB = false }: { landingB?: boolean }) {
     <footer className="site-footer" id="faq">
       <div className="footer-clouds" aria-hidden="true"><span /><span /></div>
       <div className="footer-row">
-        <a className="brand" href={withCampaign("/")} aria-label="Tracer home">
+        <a className="brand" href="/" aria-label="Tracer home">
           {!landingB && <>
             <img className="brand-logo" src={tracerLogo} alt="" width={874} height={755} />
             <img className="brand-wordmark" src={tracerWordmark} alt="Tracer" width={1126} height={283} />
@@ -500,16 +448,14 @@ function Footer({ landingB = false }: { landingB?: boolean }) {
           <details className="footer-guide-menu">
             <summary>Guides <span className="footer-guide-chevron" aria-hidden="true" /></summary>
             <div className="footer-guide-submenu">
-              <a href={withCampaign("/compare/")}>Compare delivered prices</a>
-              <a href={withCampaign("/guides/compare-headphone-prices.html")}>Compare headphones</a>
-              <a href={withCampaign("/guides/save-products-from-different-shops.html")}>Save across shops</a>
-              <a href={withCampaign("/guides/google-universal-cart-uk.html")}>Universal Cart in the UK</a>
-              <a href={withCampaign("/guides/carted-alternative-chrome.html")}>Carted alternative</a>
+              <a href="/guides/save-products-from-different-shops.html">Save across shops</a>
+              <a href="/guides/google-universal-cart-uk.html">Universal Cart in the UK</a>
+              <a href="/guides/carted-alternative-chrome.html">Carted alternative</a>
             </div>
           </details>
-          <a href={withCampaign("/contact")}>Contact</a>
-          <a href={withCampaign("/privacy")}>Privacy</a>
-          <a href={withCampaign("/terms")}>Terms</a>
+          <a href="/contact">Contact</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
         </nav>
       </div>
       <p className="footer-copyright">© 2026 Tracer. All rights reserved.</p>

@@ -82,12 +82,11 @@ try {
   if (popupHtml === popupSource) throw new Error("Could not replace the popup source entry point.");
   await writeFile(resolve(nextDir, "popup.html"), popupHtml);
 
-  // Exercise the actual customer bundle before it can replace a working release.
-  if (outputName === "release") {
-    const verify = resolve(extensionRoot, "../../scripts/verify-extension-popup.mjs");
-    const result = spawnSync(process.execPath, [verify, "--staged"], { stdio: "inherit" });
-    if (result.status !== 0) throw new Error("The staged extension failed the popup checks.");
-  }
+  // A developer can load dist directly in Chrome. Check its actual popup
+  // just like the Store package before replacing a working installation.
+  const verify = resolve(extensionRoot, "../../scripts/verify-extension-popup.mjs");
+  const result = spawnSync(process.execPath, [verify, "--staged", outputName], { stdio: "inherit" });
+  if (result.status !== 0) throw new Error("The staged extension failed the popup checks.");
 
   await rm(previousDir, { recursive: true, force: true });
   let hadPreviousBuild = false;

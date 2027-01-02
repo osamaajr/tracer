@@ -150,22 +150,26 @@ it("sends old calculator links to English without shipping another locale", () =
   expect(load("vite.config.ts")).not.toContain('"ar/index.html"');
 });
 
-it.each(["paused", "checking", "verified"])("keeps retired sections off the homepage (monitoring %s)", async status => {
+it("keeps the original homepage, its two Store links and the Saved and Collections walkthrough", async () => {
   const location = new URL("/?campaign=qa-home", host);
   vi.stubGlobal("location", location);
   vi.stubGlobal("window", { location });
-  vi.doMock("../src/availability", () => ({ monitoringStatus: status }));
   const { App } = await import("../src/App");
   const html = renderToStaticMarkup(createElement(App));
   expect(html).not.toMatch(/service-note|landing-after|already bought|purchase protection|after checkout|dashboard|\/ar\/|\p{Script=Arabic}/iu);
-  expect(html).toContain("/compare/?campaign=qa-home");
-  expect(html).toContain("utm_campaign=qa-home");
-  expect(html.includes("Price checks paused")).toBe(status === "paused");
-  expect(html.includes("Saved items sync again")).toBe(status === "checking");
-  expect(html.includes("Price drop detected")).toBe(status === "verified");
-  expect(html.includes("Price alerts on")).toBe(status === "verified");
-  expect(html.includes("Alerts paused")).toBe(status === "paused");
-  vi.doUnmock("../src/availability");
+  expect(html).not.toMatch(/hero-tools|desktop-link|\/compare\/|compare-headphone|Saved items sync again|Price checks paused/i);
+  const { document } = parseHTML(html);
+  expect(document.querySelector("h1")?.textContent).toBe("One list for everything you might buy.");
+  expect(document.querySelector("video source")?.getAttribute("type")).toBe("video/mp4");
+  expect([...document.querySelectorAll("h3")].map(node => node.textContent)).toEqual([
+    "Keep every find in one place.",
+    "Let Tracer check for price drops.",
+    "Go straight back to the shop.",
+    "Group finds into collections.",
+  ]);
+  const links = document.querySelectorAll("a.header-cta, a.hero-cta");
+  expect(links.length).toBe(2);
+  for (const link of links) expect(link.getAttribute("href")).toBe(storeLink("qa-home"));
 });
 
 it("drops a legacy dashboard query before running analytics", async () => {
